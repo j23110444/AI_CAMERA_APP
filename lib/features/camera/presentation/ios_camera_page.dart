@@ -11,7 +11,7 @@ import 'package:image/image.dart' as img;
 import 'package:flutter/gestures.dart';
 import 'package:video_player_win/video_player_win.dart';
 import 'package:video_player/video_player.dart' as vp;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:gal/gal.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sensors_plus/sensors_plus.dart';

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../features/camera/presentation/ios_camera_page.dart';
 import '../features/gallery/presentation/gallery_page.dart';
