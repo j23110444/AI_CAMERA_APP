@@ -726,10 +726,30 @@ func setMacroMode(
     // Switch to the virtual camera when enabling automatic Macro.
     if let device = selectedDevice,
        !device.isVirtualDevice {
+      let currentZoom = device.videoZoomFactor
+
       try selectCamera(
         position: .back,
         lensType: "wide",
         preferPhysicalWide: false
+      )
+
+      guard let virtualDevice = selectedDevice else {
+        throw CameraManagerError.cameraNotInitialized
+      }
+
+      try virtualDevice.lockForConfiguration()
+
+      defer {
+        virtualDevice.unlockForConfiguration()
+      }
+
+      virtualDevice.videoZoomFactor = min(
+        max(
+          currentZoom,
+          virtualDevice.minAvailableVideoZoomFactor
+        ),
+        virtualDevice.maxAvailableVideoZoomFactor
       )
     }
 
@@ -2252,7 +2272,7 @@ private func updateMacroState() {
 
   func setFocus(
     mode: String,
-    position: Float
+    position: Float?
   ) throws {
 
     guard let device = selectedDevice else {
@@ -2276,11 +2296,9 @@ private func updateMacroState() {
         )
       }
 
-      let lensPosition =
-        min(
-          max(position, 0.0),
-          1.0
-        )
+      let lensPosition = position.map {
+        min(max($0, 0.0), 1.0)
+      } ?? device.lensPosition
 
       device.setFocusModeLocked(
         lensPosition: lensPosition
@@ -2342,9 +2360,14 @@ func setFocusPoint(
     y: min(max(convertedPoint.y, 0.0), 1.0)
   )
 
-  guard device.isFocusModeSupported(.continuousAutoFocus) else {
+  let focusMode: AVCaptureDevice.FocusMode =
+    device.isFocusModeSupported(.autoFocus)
+      ? .autoFocus
+      : .continuousAutoFocus
+
+  guard device.isFocusModeSupported(focusMode) else {
     throw CameraManagerError.unsupported(
-      "目前鏡頭不支援連續自動對焦"
+      "目前鏡頭不支援自動對焦"
     )
   }
 
@@ -2361,16 +2384,13 @@ func setFocusPoint(
   device.focusPointOfInterest = point
 
   // ------------------------------------------------------------
-  // 使用連續自動對焦
-  //
-  // 不再設定 .autoFocus。
-  //
-  // 讓 Virtual Camera / AVFoundation 持續根據目前場景
-  // 自動調整對焦，有利於近距離物體與 Macro 行為。
-  // ------------------------------------------------------------
+  device.focusMode = focusMode
 
-  device.focusMode =
-    .continuousAutoFocus
+  if device.isExposurePointOfInterestSupported,
+     device.isExposureModeSupported(.continuousAutoExposure) {
+    device.exposurePointOfInterest = point
+    device.exposureMode = .continuousAutoExposure
+  }
 
   print(
     "🎯 Focus applied:",
@@ -2378,7 +2398,8 @@ func setFocusPoint(
     device.localizedName,
     "point =",
     point,
-    "mode = continuousAutoFocus"
+    "mode =",
+    focusMode == .autoFocus ? "autoFocus" : "continuousAutoFocus"
   )
 }
 

@@ -451,11 +451,11 @@ case "stopVideoRecording":
         let args = call.arguments as? [String: Any]
 
         let mode = args?["mode"] as? String ?? "continuous"
-        let position = (args?["position"] as? NSNumber)?.floatValue ?? 0.5
+        let position = (args?["position"] as? NSNumber)?.floatValue
 
         try cameraManager.setFocus(
-            mode: mode,
-            position: position
+          mode: mode,
+          position: position
         )
         result(nil)
 

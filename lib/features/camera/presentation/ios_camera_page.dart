@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
 import 'package:video_player/video_player.dart';
 import 'package:file_picker/file_picker.dart' as fp;
 import 'package:camera/camera.dart';
@@ -26,7 +27,6 @@ class IOSCameraPage extends StatefulWidget {
 }
 
 class _IOSCameraPageState extends State<IOSCameraPage> {
-
   String _effectDebugMessage = '';
 
   final PreferenceModel _preferenceModel = const PreferenceModel();
@@ -79,7 +79,6 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
   double _manualFocus = 0.5;
   String _whiteBalance = '自動';
   int _kelvin = 5200;
-
 
   // ============================================================
   // AI 候選照片
@@ -176,137 +175,118 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
   final List<String> _modes = ['影片', '拍照', '物景'];
 
   //影片
-  Future<void> _showRecordedVideoPreview(
-  String videoPath,
-) async {
-  final file = File(videoPath);
+  Future<void> _showRecordedVideoPreview(String videoPath) async {
+    final file = File(videoPath);
 
-  if (!await file.exists()) {
-    if (mounted) {
-      _showAiTip('⚠️ 找不到錄製的影片檔案');
-    }
-    return;
-  }
-
-  final controller =
-      VideoPlayerController.file(file);
-
-  _recordedVideoPreviewController = controller;
-
-  try {
-    await controller.initialize();
-
-    if (!mounted) {
-      await controller.dispose();
+    if (!await file.exists()) {
+      if (mounted) {
+        _showAiTip('⚠️ 找不到錄製的影片檔案');
+      }
       return;
     }
 
-    await controller.setLooping(true);
+    final controller = VideoPlayerController.file(file);
 
-    await controller.play();
+    _recordedVideoPreviewController = controller;
 
-    if (!mounted) {
-      await controller.dispose();
-      return;
-    }
+    try {
+      await controller.initialize();
 
-    await showDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierColor: Colors.black87,
-      builder: (dialogContext) {
-        return Dialog(
-          backgroundColor: Colors.black,
-          insetPadding:
-              const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 40,
-          ),
-          child: Stack(
-            children: [
-              Center(
-                child: AspectRatio(
-                  aspectRatio:
-                      controller.value.aspectRatio > 0
-                          ? controller.value.aspectRatio
-                          : 9 / 16,
-                  child: VideoPlayer(
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      await controller.setLooping(true);
+
+      await controller.play();
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      await showDialog(
+        context: context,
+        barrierDismissible: true,
+        barrierColor: Colors.black87,
+        builder: (dialogContext) {
+          return Dialog(
+            backgroundColor: Colors.black,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 40,
+            ),
+            child: Stack(
+              children: [
+                Center(
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio > 0
+                        ? controller.value.aspectRatio
+                        : 9 / 16,
+                    child: VideoPlayer(controller),
+                  ),
+                ),
+
+                Positioned(
+                  top: 8,
+                  right: 8,
+                  child: GestureDetector(
+                    onTap: () {
+                      Navigator.of(dialogContext).pop();
+                    },
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(
+                        color: Colors.black54,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ),
+
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: VideoProgressIndicator(
                     controller,
-                  ),
-                ),
-              ),
-
-              Positioned(
-                top: 8,
-                right: 8,
-                child: GestureDetector(
-                  onTap: () {
-                    Navigator.of(
-                      dialogContext,
-                    ).pop();
-                  },
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration:
-                        const BoxDecoration(
-                      color: Colors.black54,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.close,
-                      color: Colors.white,
-                      size: 24,
+                    allowScrubbing: true,
+                    colors: const VideoProgressColors(
+                      playedColor: Colors.yellowAccent,
+                      bufferedColor: Colors.white38,
+                      backgroundColor: Colors.white24,
                     ),
                   ),
                 ),
-              ),
-
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 12,
-                child: VideoProgressIndicator(
-                  controller,
-                  allowScrubbing: true,
-                  colors:
-                      const VideoProgressColors(
-                    playedColor:
-                        Colors.yellowAccent,
-                    bufferedColor:
-                        Colors.white38,
-                    backgroundColor:
-                        Colors.white24,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  } catch (e, stackTrace) {
-    debugPrint(
-      '❌ Recorded video preview failed: $e',
-    );
-    debugPrint('$stackTrace');
-
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 影片無法播放：$e',
+              ],
+            ),
+          );
+        },
       );
-    }
-  } finally {
-    if (_recordedVideoPreviewController ==
-        controller) {
-      _recordedVideoPreviewController = null;
-    }
+    } catch (e, stackTrace) {
+      debugPrint('❌ Recorded video preview failed: $e');
+      debugPrint('$stackTrace');
 
-    await controller.dispose();
+      if (mounted) {
+        _showAiTip('⚠️ 影片無法播放：$e');
+      }
+    } finally {
+      if (_recordedVideoPreviewController == controller) {
+        _recordedVideoPreviewController = null;
+      }
+
+      await controller.dispose();
+    }
   }
-}
-  
- @override
+
+  @override
   void initState() {
     super.initState();
 
@@ -318,12 +298,10 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
       }
     });
 
-    _accelerometerSubscription =
-        accelerometerEventStream().listen((event) {
+    _accelerometerSubscription = accelerometerEventStream().listen((event) {
       if (!mounted) return;
 
-      final angle =
-          math.atan2(event.y, event.x) + math.pi / 2;
+      final angle = math.atan2(event.y, event.x) + math.pi / 2;
 
       setState(() => _levelAngle = angle);
     });
@@ -333,21 +311,18 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
     _startMacroStateMonitor();
   }
 
- void _startMacroStateMonitor() {
-  _macroStateTimer?.cancel();
+  void _startMacroStateMonitor() {
+    _macroStateTimer?.cancel();
 
-  _macroStateTimer = Timer.periodic(
-    const Duration(milliseconds: 250),
-    (_) async {
-      if (!mounted ||
-          _cameraInitializing ||
-          _cameraSwitching) {
+    _macroStateTimer = Timer.periodic(const Duration(milliseconds: 250), (
+      _,
+    ) async {
+      if (!mounted || _cameraInitializing || _cameraSwitching) {
         return;
       }
 
       try {
-        final state =
-            await _cameraAdapter.getMacroState();
+        final state = await _cameraAdapter.getMacroState();
 
         if (!mounted) return;
 
@@ -360,15 +335,11 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
             _macroAvailable = state.available;
           });
         }
-
       } catch (e) {
-        debugPrint(
-          '⚠️ Macro state check failed: $e',
-        );
+        debugPrint('⚠️ Macro state check failed: $e');
       }
-    },
-  );
-}
+    });
+  }
 
   Future<void> _initializeCamera() async {
     try {
@@ -390,337 +361,281 @@ class _IOSCameraPageState extends State<IOSCameraPage> {
   }
 
   Future<void> _switchCamera() async {
-  if (_cameraSwitching || _cameraInitializing) return;
-
-  setState(() {
-    _cameraSwitching = true;
-  });
-
-  try {
-    await _cameraAdapter.switchCamera();
-
-    if (!mounted) return;
+    if (_cameraSwitching || _cameraInitializing) return;
 
     setState(() {
-      _zoomLevel = 1.0;
-      _isUltraWideActive = false;
-
-      _macroEnabled = false;
-      _macroUserDisabled = false;
-      _macroAvailable = false;
-
-      _focusPoint = null;
-      _isFocusVisible = false;
-      _isAeAfLocked = false;
+      _cameraSwitching = true;
     });
 
-    _showAiTip('🔄 已切換鏡頭');
+    try {
+      await _cameraAdapter.switchCamera();
 
-  } catch (error) {
+      if (!mounted) return;
 
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 鏡頭切換失敗：$error',
-      );
-    }
-
-  } finally {
-
-    if (mounted) {
       setState(() {
-        _cameraSwitching = false;
+        _zoomLevel = 1.0;
+        _isUltraWideActive = false;
+
+        _macroEnabled = false;
+        _macroUserDisabled = false;
+        _macroAvailable = false;
+
+        _focusPoint = null;
+        _isFocusVisible = false;
+        _isAeAfLocked = false;
       });
+
+      _showAiTip('🔄 已切換鏡頭');
+    } catch (error) {
+      if (mounted) {
+        _showAiTip('⚠️ 鏡頭切換失敗：$error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cameraSwitching = false;
+        });
+      }
     }
   }
-}
 
- Future<void> _switchToUltraWide() async {
-  if (_cameraSwitching || _cameraInitializing) return;
-
-  setState(() {
-    _cameraSwitching = true;
-  });
-
-  try {
-    await _cameraAdapter.switchToUltraWide();
-
-    if (!mounted) return;
+  Future<void> _switchToUltraWide() async {
+    if (_cameraSwitching || _cameraInitializing) return;
 
     setState(() {
-      _zoomLevel = 0.5;
-      _isUltraWideActive = true;
-
-      // 0.5x 是正常 Ultra Wide，
-      // 不等於 Macro。
-      _macroEnabled = false;
-      _macroUserDisabled = false;
-      _macroAvailable = false;
-
-      _focusPoint = null;
-      _isFocusVisible = false;
-      _isAeAfLocked = false;
+      _cameraSwitching = true;
     });
 
-    _showAiTip(
-      '📷 已切換至 0.5x 廣角',
-    );
+    try {
+      await _cameraAdapter.switchToUltraWide();
 
-  } catch (error) {
+      if (!mounted) return;
 
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 0.5x 廣角無法使用：$error',
-      );
-    }
-
-  } finally {
-
-    if (mounted) {
       setState(() {
-        _cameraSwitching = false;
+        _zoomLevel = 0.5;
+        _isUltraWideActive = true;
+
+        // 0.5x 是正常 Ultra Wide，
+        // 不等於 Macro。
+        _macroEnabled = false;
+        _macroUserDisabled = false;
+        _macroAvailable = false;
+
+        _focusPoint = null;
+        _isFocusVisible = false;
+        _isAeAfLocked = false;
       });
+
+      _showAiTip('📷 已切換至 0.5x 廣角');
+    } catch (error) {
+      if (mounted) {
+        _showAiTip('⚠️ 0.5x 廣角無法使用：$error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cameraSwitching = false;
+        });
+      }
     }
   }
-}
-
 
   Future<void> _switchToStandardWide() async {
-  if (_cameraSwitching || _cameraInitializing) return;
-
-  setState(() {
-    _cameraSwitching = true;
-  });
-
-  try {
-    await _cameraAdapter.switchToStandardWide();
-
-    if (!mounted) return;
+    if (_cameraSwitching || _cameraInitializing) return;
 
     setState(() {
-      _zoomLevel = 1.0;
-      _isUltraWideActive = false;
-
-      _focusPoint = null;
-      _isFocusVisible = false;
-      _isAeAfLocked = false;
+      _cameraSwitching = true;
     });
 
-  } catch (error) {
+    try {
+      await _cameraAdapter.switchToStandardWide();
 
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 1x 廣角無法使用：$error',
-      );
-    }
+      if (!mounted) return;
 
-  } finally {
-
-    if (mounted) {
       setState(() {
-        _cameraSwitching = false;
+        _zoomLevel = 1.0;
+        _isUltraWideActive = false;
+
+        _focusPoint = null;
+        _isFocusVisible = false;
+        _isAeAfLocked = false;
       });
+    } catch (error) {
+      if (mounted) {
+        _showAiTip('⚠️ 1x 廣角無法使用：$error');
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cameraSwitching = false;
+        });
+      }
     }
   }
-}
 
   Future<void> _toggleMacroControl() async {
-  if (_cameraSwitching ||
-      _cameraInitializing ||
-      !_macroAvailable) {
-    return;
-  }
-
-  try {
-    if (_macroEnabled) {
-      await _cameraAdapter.setMacroMode(false);
-    } else {
-      await _cameraAdapter.setMacroMode(true);
+    if (_cameraSwitching || _cameraInitializing || !_macroAvailable) {
+      return;
     }
 
-    final state = await _cameraAdapter.getMacroState();
+    try {
+      if (_macroEnabled) {
+        await _cameraAdapter.setMacroMode(false);
+      } else {
+        await _cameraAdapter.setMacroMode(true);
+      }
+
+      final state = await _cameraAdapter.getMacroState();
+      if (!mounted) return;
+
+      setState(() {
+        _macroEnabled = state.enabled;
+        _macroUserDisabled = state.userDisabled;
+        _macroAvailable = state.available;
+      });
+    } catch (e) {
+      if (mounted) {
+        _showAiTip('⚠️ 微距控制失敗：$e');
+      }
+    }
+  }
+
+  Future<void> _loadSavedImageLists() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final captured = prefs.getStringList('captured_images') ?? [];
+
+    final saved = prefs.getStringList('saved_images') ?? [];
+
+    final validCaptured = <String>[];
+    final validSaved = <String>[];
+
+    for (final path in captured) {
+      if (await File(path).exists()) {
+        validCaptured.add(path);
+      }
+    }
+
+    for (final path in saved) {
+      if (await File(path).exists()) {
+        validSaved.add(path);
+      }
+    }
+
+    // ------------------------------------------------------------
+    // 還原 Live Photo 的 Photo ↔ MOV 關聯
+    // ------------------------------------------------------------
+
+    final livePhotoVideos = <String, String>{};
+
+    final livePhotoAssetIdentifiers = <String, String>{};
+
+    final livePhotoOriginalPhotos = <String, String>{};
+    final storedVideosJson = prefs.getString('live_photo_videos');
+
+    final storedAssetsJson = prefs.getString('live_photo_asset_identifiers');
+    final storedOriginalPhotosJson = prefs.getString(
+      'live_photo_original_photos',
+    );
+    if (storedVideosJson != null) {
+      try {
+        final decoded = jsonDecode(storedVideosJson);
+
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (key is String && value is String) {
+              livePhotoVideos[key] = value;
+            }
+          });
+        }
+      } catch (error) {
+        debugPrint('⚠️ Live Photo MOV 關聯資料讀取失敗：$error');
+      }
+    }
+    if (storedOriginalPhotosJson != null) {
+      try {
+        final decoded = jsonDecode(storedOriginalPhotosJson);
+
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (key is String && value is String) {
+              livePhotoOriginalPhotos[key] = value;
+            }
+          });
+        }
+      } catch (error) {
+        debugPrint(
+          '⚠️ Live Photo 原始照片關聯資料讀取失敗：'
+          '$error',
+        );
+      }
+    }
+    if (storedAssetsJson != null) {
+      try {
+        final decoded = jsonDecode(storedAssetsJson);
+
+        if (decoded is Map) {
+          decoded.forEach((key, value) {
+            if (key is String && value is String) {
+              livePhotoAssetIdentifiers[key] = value;
+            }
+          });
+        }
+      } catch (error) {
+        debugPrint(
+          '⚠️ Live Photo assetIdentifier '
+          '讀取失敗：$error',
+        );
+      }
+    }
+
+    // ------------------------------------------------------------
+    // 只保留：
+    // 1. Photo 還存在
+    // 2. MOV 還存在
+    // ------------------------------------------------------------
+
+    final validPhotoPaths = {...validCaptured, ...validSaved};
+
+    livePhotoVideos.removeWhere(
+      (photoPath, videoPath) =>
+          !validPhotoPaths.contains(photoPath) || !File(videoPath).existsSync(),
+    );
+
+    livePhotoAssetIdentifiers.removeWhere(
+      (photoPath, assetIdentifier) => !livePhotoVideos.containsKey(photoPath),
+    );
+    livePhotoOriginalPhotos.removeWhere(
+      (photoPath, originalPhotoPath) =>
+          !livePhotoVideos.containsKey(photoPath) ||
+          !File(originalPhotoPath).existsSync(),
+    );
     if (!mounted) return;
 
     setState(() {
-      _macroEnabled = state.enabled;
-      _macroUserDisabled = state.userDisabled;
-      _macroAvailable = state.available;
-    });
+      _capturedImages
+        ..clear()
+        ..addAll(validCaptured);
 
-  } catch (e) {
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 微距控制失敗：$e',
-      );
-    }
-  }
-}
-  
-Future<void> _loadSavedImageLists() async {
-  
-  final prefs = await SharedPreferences.getInstance();
+      _savedImages
+        ..clear()
+        ..addAll(validSaved);
 
-  final captured =
-      prefs.getStringList('captured_images') ?? [];
+      _livePhotoVideos
+        ..clear()
+        ..addAll(livePhotoVideos);
 
-  final saved =
-      prefs.getStringList('saved_images') ?? [];
-
-  final validCaptured = <String>[];
-  final validSaved = <String>[];
-
-  for (final path in captured) {
-    if (await File(path).exists()) {
-      validCaptured.add(path);
-    }
-  }
-
-  for (final path in saved) {
-    if (await File(path).exists()) {
-      validSaved.add(path);
-    }
-  }
-
-  // ------------------------------------------------------------
-  // 還原 Live Photo 的 Photo ↔ MOV 關聯
-  // ------------------------------------------------------------
-
-  final livePhotoVideos = <String, String>{};
-
-  final livePhotoAssetIdentifiers =
-      <String, String>{};
-
-  final livePhotoOriginalPhotos =
-      <String, String>{};
-  final storedVideosJson =
-      prefs.getString('live_photo_videos');
-
-  final storedAssetsJson =
-      prefs.getString(
-        'live_photo_asset_identifiers',
-      );
-  final storedOriginalPhotosJson =
-      prefs.getString(
-        'live_photo_original_photos',
-      );
-  if (storedVideosJson != null) {
-    try {
-      final decoded = jsonDecode(
-        storedVideosJson,
-      );
-
-      if (decoded is Map) {
-        decoded.forEach((key, value) {
-          if (key is String && value is String) {
-            livePhotoVideos[key] = value;
-          }
-        });
-      }
-    } catch (error) {
-      debugPrint(
-        '⚠️ Live Photo MOV 關聯資料讀取失敗：$error',
-      );
-    }
-  }
-  if (storedOriginalPhotosJson != null) {
-    try {
-      final decoded = jsonDecode(
-        storedOriginalPhotosJson,
-      );
-
-      if (decoded is Map) {
-        decoded.forEach((key, value) {
-          if (key is String &&
-              value is String) {
-            livePhotoOriginalPhotos[key] =
-                value;
-          }
-        });
-      }
-    } catch (error) {
-      debugPrint(
-        '⚠️ Live Photo 原始照片關聯資料讀取失敗：'
-        '$error',
-      );
-    }
-  }
-  if (storedAssetsJson != null) {
-    try {
-      final decoded = jsonDecode(
-        storedAssetsJson,
-      );
-
-      if (decoded is Map) {
-        decoded.forEach((key, value) {
-          if (key is String && value is String) {
-            livePhotoAssetIdentifiers[key] =
-                value;
-          }
-        });
-      }
-    } catch (error) {
-      debugPrint(
-        '⚠️ Live Photo assetIdentifier '
-        '讀取失敗：$error',
-      );
-    }
-  }
-
-  // ------------------------------------------------------------
-  // 只保留：
-  // 1. Photo 還存在
-  // 2. MOV 還存在
-  // ------------------------------------------------------------
-
-  final validPhotoPaths = {
-    ...validCaptured,
-    ...validSaved,
-  };
-
-  livePhotoVideos.removeWhere(
-    (photoPath, videoPath) =>
-        !validPhotoPaths.contains(photoPath) ||
-        !File(videoPath).existsSync(),
-  );
-
-  livePhotoAssetIdentifiers.removeWhere(
-    (photoPath, assetIdentifier) =>
-        !livePhotoVideos.containsKey(photoPath),
-  );
-  livePhotoOriginalPhotos.removeWhere(
-    (photoPath, originalPhotoPath) =>
-        !livePhotoVideos.containsKey(photoPath) ||
-        !File(originalPhotoPath).existsSync(),
-  );
-  if (!mounted) return;
-
-  setState(() {
-    _capturedImages
-      ..clear()
-      ..addAll(validCaptured);
-
-    _savedImages
-      ..clear()
-      ..addAll(validSaved);
-
-    _livePhotoVideos
-      ..clear()
-      ..addAll(livePhotoVideos);
-
-    _livePhotoAssetIdentifiers
-      ..clear()
-      ..addAll(
-        livePhotoAssetIdentifiers,
-      );
+      _livePhotoAssetIdentifiers
+        ..clear()
+        ..addAll(livePhotoAssetIdentifiers);
       _livePhotoOriginalPhotos
         ..clear()
-        ..addAll(
-          livePhotoOriginalPhotos,
-        );
-  });
+        ..addAll(livePhotoOriginalPhotos);
+    });
 
-  // 同步清理已經不存在的 Live Photo 關聯
-  await _persistImageLists();
-}
+    // 同步清理已經不存在的 Live Photo 關聯
+    await _persistImageLists();
+  }
 
   @override
   void dispose() {
@@ -758,57 +673,49 @@ Future<void> _loadSavedImageLists() async {
     });
   }
 
- Future<void> _handleFocusTap(
-    Offset localPosition,
-    Size size,
-  ) async {
-  if (_isAeAfLocked || size.width <= 0 || size.height <= 0) return;
+  Future<void> _handleFocusTap(Offset localPosition, Size size) async {
+    if (_isAeAfLocked || size.width <= 0 || size.height <= 0) return;
 
-  final uiPoint = Offset(
-    (localPosition.dx / size.width).clamp(0.08, 0.92),
-    (localPosition.dy / size.height).clamp(0.08, 0.92),
-  );
-
-  setState(() {
-    _focusPoint = uiPoint;
-    _isFocusVisible = true;
-    _exposureGestureArmed = true;
-    _isLongPressActive = false;
-  });
-
-  try {
-    await _cameraAdapter.setFocusPoint(
-      uiPoint.dx,
-      uiPoint.dy,
+    final uiPoint = Offset(
+      (localPosition.dx / size.width).clamp(0.08, 0.92),
+      (localPosition.dy / size.height).clamp(0.08, 0.92),
     );
 
-    if (!mounted) return;
-
-    _focusTimer?.cancel();
-    _focusTimer = Timer(const Duration(seconds: 2), () {
-      if (mounted && !_isAeAfLocked) {
-        setState(() => _isFocusVisible = false);
-      }
+    setState(() {
+      _focusPoint = uiPoint;
+      _isFocusVisible = true;
+      _exposureGestureArmed = true;
+      _isLongPressActive = false;
     });
 
-    debugPrint(
-      '🎯 Focus applied: x=${uiPoint.dx}, y=${uiPoint.dy}',
-    );
-    _showAiTip('◎ 已對焦');
-  } catch (error, stackTrace) {
-    debugPrint('❌ Focus request failed: $error');
-    debugPrint('$stackTrace');
+    try {
+      await _cameraAdapter.setFocusPoint(uiPoint.dx, uiPoint.dy);
 
-    if (mounted) {
-      setState(() {
-        _focusPoint = null;
-        _isFocusVisible = false;
-        _exposureGestureArmed = false;
+      if (!mounted) return;
+
+      _focusTimer?.cancel();
+      _focusTimer = Timer(const Duration(seconds: 2), () {
+        if (mounted && !_isAeAfLocked) {
+          setState(() => _isFocusVisible = false);
+        }
       });
-      _showAiTip('⚠️ 對焦失敗：$error');
+
+      debugPrint('🎯 Focus applied: x=${uiPoint.dx}, y=${uiPoint.dy}');
+      _showAiTip('◎ 已對焦');
+    } catch (error, stackTrace) {
+      debugPrint('❌ Focus request failed: $error');
+      debugPrint('$stackTrace');
+
+      if (mounted) {
+        setState(() {
+          _focusPoint = null;
+          _isFocusVisible = false;
+          _exposureGestureArmed = false;
+        });
+        _showAiTip('⚠️ 對焦失敗：$error');
+      }
     }
   }
-}
 
   Future<void> _applyManualFocus(double value) async {
     try {
@@ -961,255 +868,223 @@ Future<void> _loadSavedImageLists() async {
     });
   }
 
+  Future<String> _applyPhotoEffects(String sourcePath) async {
+    final sourceFile = File(sourcePath);
 
+    if (!await sourceFile.exists()) {
+      throw Exception('找不到照片檔案');
+    }
 
-Future<String> _applyPhotoEffects(String sourcePath) async {
-  final sourceFile = File(sourcePath);
+    if (_filterMode == '原味' &&
+        _selectedPalette == '原味' &&
+        _exposureValue == 0 &&
+        !_nightMode &&
+        _aspectRatio == '4:3') {
+      return sourcePath;
+    }
 
-  if (!await sourceFile.exists()) {
-    throw Exception('找不到照片檔案');
+    try {
+      // ====================================================
+      // 1. 取得調色盤顏色
+      // ====================================================
+
+      final paletteColor = _paletteColor(_selectedPalette);
+
+      final paletteOpacity = _selectedPalette == '原味'
+          ? 0.0
+          : (0.01 + (_paletteX * 0.025) + (_paletteY * 0.085)).clamp(
+              0.01,
+              0.12,
+            );
+
+      // Flutter Color → 0~1 RGB
+      final paletteRed = paletteColor.r.toDouble() / 255.0;
+
+      final paletteGreen = paletteColor.g.toDouble() / 255.0;
+
+      final paletteBlue = paletteColor.b.toDouble() / 255.0;
+
+      // ====================================================
+      // 2. 呼叫 iOS 原生 Core Image
+      // ====================================================
+
+      final processedPath = await _cameraAdapter.applyPhotoEffects(
+        sourcePath: sourcePath,
+
+        filter: _filterMode,
+
+        paletteRed: paletteRed,
+        paletteGreen: paletteGreen,
+        paletteBlue: paletteBlue,
+        paletteOpacity: paletteOpacity,
+
+        exposure: _exposureValue.toDouble(),
+
+        nightMode: _nightMode,
+        aspectRatio: switch (_aspectRatio) {
+          '16:9' => 9 / 16,
+          '1:1' => 1,
+          _ => 3 / 4,
+        },
+      );
+
+      // ====================================================
+      // 3. 檢查 native 是否成功回傳
+      // ====================================================
+
+      if (processedPath == null || processedPath.isEmpty) {
+        throw Exception('iOS Core Image 沒有回傳處理後照片路徑');
+      }
+
+      final outputFile = File(processedPath);
+
+      final exists = await outputFile.exists();
+
+      if (!exists) {
+        throw Exception(
+          'iOS Core Image 輸出的照片不存在\n'
+          '$processedPath',
+        );
+      }
+
+      final size = await outputFile.length();
+
+      if (size <= 0) {
+        throw Exception('iOS Core Image 輸出的照片大小為 0');
+      }
+
+      // ====================================================
+      // 4. 完成
+      // ====================================================
+
+      return processedPath;
+    } catch (error, stackTrace) {
+      debugPrint('❌ Native photo effect failed: $error');
+
+      debugPrint('$stackTrace');
+
+      _showEffectDebug(
+        '❌ 原生特效處理失敗\n'
+        '$error',
+      );
+
+      rethrow;
+    }
   }
 
-  if (_filterMode == '原味' &&
-      _selectedPalette == '原味' &&
-      _exposureValue == 0 &&
-      !_nightMode &&
-      _aspectRatio == '4:3') {
-    return sourcePath;
-  }
-
-  try {
-    // ====================================================
-    // 1. 取得調色盤顏色
-    // ====================================================
-
-    final paletteColor = _paletteColor(_selectedPalette);
-
-    final paletteOpacity =
-    _selectedPalette == '原味'
-        ? 0.0
-        : (0.01 + (_paletteX * 0.025) + (_paletteY * 0.085))
-            .clamp(0.01, 0.12);
-
-    // Flutter Color → 0~1 RGB
-    final paletteRed =
-        paletteColor.r.toDouble() / 255.0;
-
-    final paletteGreen =
-        paletteColor.g.toDouble() / 255.0;
-
-    final paletteBlue =
-        paletteColor.b.toDouble() / 255.0;
-
-    // ====================================================
-    // 2. 呼叫 iOS 原生 Core Image
-    // ====================================================
-
-    final processedPath =
-        await _cameraAdapter.applyPhotoEffects(
-      sourcePath: sourcePath,
-
-      filter: _filterMode,
-
-      paletteRed: paletteRed,
-      paletteGreen: paletteGreen,
-      paletteBlue: paletteBlue,
-      paletteOpacity: paletteOpacity,
-
-      exposure: _exposureValue.toDouble(),
-
-      nightMode: _nightMode,
-      aspectRatio: switch (_aspectRatio) {
-        '16:9' => 9 / 16,
-        '1:1' => 1,
-        _ => 3 / 4,
-      },
-    );
-
-    // ====================================================
-    // 3. 檢查 native 是否成功回傳
-    // ====================================================
-
-    if (processedPath == null ||
-        processedPath.isEmpty) {
-      throw Exception(
-        'iOS Core Image 沒有回傳處理後照片路徑',
-      );
-    }
-
-    final outputFile = File(processedPath);
-
-    final exists = await outputFile.exists();
-
-    if (!exists) {
-      throw Exception(
-        'iOS Core Image 輸出的照片不存在\n'
-        '$processedPath',
-      );
-    }
-
-    final size = await outputFile.length();
-
-    if (size <= 0) {
-      throw Exception(
-        'iOS Core Image 輸出的照片大小為 0',
-      );
-    }
-
-    // ====================================================
-    // 4. 完成
-    // ====================================================
-
-    return processedPath;
-  } catch (error, stackTrace) {
-    debugPrint(
-      '❌ Native photo effect failed: $error',
-    );
-
-    debugPrint(
-      '$stackTrace',
-    );
-
-    _showEffectDebug(
-      '❌ 原生特效處理失敗\n'
-      '$error',
-    );
-
-    rethrow;
-  }
-}
-
-void _showEffectDebug(String message) {
-  if (!mounted) return;
-
-  setState(() {
-    _effectDebugMessage = message;
-  });
-
-  debugPrint('🎨 EFFECT DEBUG: $message');
-}
-Future<void> _capturePhoto() async {
-  try {
-    final liveCapture = _livePhotoEnabled
-        ? await _cameraAdapter.captureLivePhoto()
-        : null;
-
-    final originalPath =
-        liveCapture?.photoPath ??
-        await _cameraAdapter.capturePhoto();
-
-    // ====================================================
-    // 原始照片檢查
-    // ====================================================
-    debugPrint('📸 [1] 原始照片：$originalPath');
-
-    final originalFile = File(originalPath);
-
-    if (!await originalFile.exists()) {
-      debugPrint('❌ [1] 原始照片不存在');
-      throw Exception('原始照片不存在');
-    }
-
-    debugPrint(
-      '📸 [1] 原始照片大小：'
-      '${await originalFile.length()} bytes',
-    );
-
-    // ====================================================
-    // 套用照片特效
-    // ====================================================
-    final path = await _applyPhotoEffects(
-      originalPath,
-    );
-
-    debugPrint('📸 [2] 特效照片：$path');
-
-    final processedFile = File(path);
-
-    if (!await processedFile.exists()) {
-      debugPrint('❌ [2] 特效照片不存在');
-      throw Exception('特效照片不存在');
-    }
-
-    final processedSize =
-        await processedFile.length();
-
-    debugPrint(
-      '📸 [3] 特效照片大小：'
-      '$processedSize bytes',
-    );
-
-    String? processedVideoPath;
-
-    // ====================================================
-    // Live Photo 影片
-    //
-    // Apple 照片匯出先使用原始 MOV。
-    // 不重新編碼，避免破壞 Live Photo 配對資訊。
-    // ====================================================
-    if (liveCapture != null) {
-      processedVideoPath =
-          liveCapture.videoPath;
-    }
-
+  void _showEffectDebug(String message) {
     if (!mounted) return;
 
     setState(() {
-    _capturedImages.add(path);
+      _effectDebugMessage = message;
+    });
 
-    if (liveCapture != null &&
-        processedVideoPath != null) {
-      // App 預覽使用的照片 → path
-      _livePhotoVideos[path] =
-          processedVideoPath;
-
-      // 保留原本的 assetIdentifier
-      _livePhotoAssetIdentifiers[path] =
-          liveCapture.assetIdentifier;
-
-      // 最重要：
-      // 保存原始 Live Photo JPG
-      // 最後匯出 Apple 照片時使用
-      _livePhotoOriginalPhotos[path] =
-          originalPath;
-    }
-
-    _isCapturing = false;
-    _captureAnimation = true;
-  });
-
-    Timer(
-      const Duration(milliseconds: 550),
-      () {
-        if (mounted) {
-          setState(
-            () => _captureAnimation = false,
-          );
-        }
-      },
-    );
-
-    await _persistImageLists();
-
-    _showAiTip('📷 拍攝完成');
-  } catch (error, stackTrace) {
-    debugPrint('❌ 拍照失敗：$error');
-    debugPrint('$stackTrace');
-
-    if (!mounted) return;
-
-    setState(
-      () => _isCapturing = false,
-    );
-
-    _showEffectDebug(
-      '❌ 拍照流程失敗\n$error',
-    );
-
-    _showAiTip('⚠️ 拍攝失敗：$error');
+    debugPrint('🎨 EFFECT DEBUG: $message');
   }
-}
 
+  Future<void> _capturePhoto() async {
+    try {
+      final liveCapture = _livePhotoEnabled
+          ? await _cameraAdapter.captureLivePhoto()
+          : null;
+
+      final originalPath =
+          liveCapture?.photoPath ?? await _cameraAdapter.capturePhoto();
+
+      // ====================================================
+      // 原始照片檢查
+      // ====================================================
+      debugPrint('📸 [1] 原始照片：$originalPath');
+
+      final originalFile = File(originalPath);
+
+      if (!await originalFile.exists()) {
+        debugPrint('❌ [1] 原始照片不存在');
+        throw Exception('原始照片不存在');
+      }
+
+      debugPrint(
+        '📸 [1] 原始照片大小：'
+        '${await originalFile.length()} bytes',
+      );
+
+      // ====================================================
+      // 套用照片特效
+      // ====================================================
+      final path = await _applyPhotoEffects(originalPath);
+
+      debugPrint('📸 [2] 特效照片：$path');
+
+      final processedFile = File(path);
+
+      if (!await processedFile.exists()) {
+        debugPrint('❌ [2] 特效照片不存在');
+        throw Exception('特效照片不存在');
+      }
+
+      final processedSize = await processedFile.length();
+
+      debugPrint(
+        '📸 [3] 特效照片大小：'
+        '$processedSize bytes',
+      );
+
+      String? processedVideoPath;
+
+      // ====================================================
+      // Live Photo 影片
+      //
+      // Apple 照片匯出先使用原始 MOV。
+      // 不重新編碼，避免破壞 Live Photo 配對資訊。
+      // ====================================================
+      if (liveCapture != null) {
+        processedVideoPath = liveCapture.videoPath;
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        _capturedImages.add(path);
+
+        if (liveCapture != null && processedVideoPath != null) {
+          // App 預覽使用的照片 → path
+          _livePhotoVideos[path] = processedVideoPath;
+
+          // 保留原本的 assetIdentifier
+          _livePhotoAssetIdentifiers[path] = liveCapture.assetIdentifier;
+
+          // 最重要：
+          // 保存原始 Live Photo JPG
+          // 最後匯出 Apple 照片時使用
+          _livePhotoOriginalPhotos[path] = originalPath;
+        }
+
+        _isCapturing = false;
+        _captureAnimation = true;
+      });
+
+      Timer(const Duration(milliseconds: 550), () {
+        if (mounted) {
+          setState(() => _captureAnimation = false);
+        }
+      });
+
+      await _persistImageLists();
+
+      _showAiTip('📷 拍攝完成');
+    } catch (error, stackTrace) {
+      debugPrint('❌ 拍照失敗：$error');
+      debugPrint('$stackTrace');
+
+      if (!mounted) return;
+
+      setState(() => _isCapturing = false);
+
+      _showEffectDebug('❌ 拍照流程失敗\n$error');
+
+      _showAiTip('⚠️ 拍攝失敗：$error');
+    }
+  }
 
   void _changeModeByVelocity(double? primaryVelocity) {
     // 錄影、上傳影片、濾鏡、調色盤開啟時
@@ -1559,535 +1434,416 @@ Future<void> _capturePhoto() async {
   }
 
   Future<void> _persistImageLists() async {
-  final prefs =
-      await SharedPreferences.getInstance();
+    final prefs = await SharedPreferences.getInstance();
 
-  await prefs.setStringList(
-    'captured_images',
-    List<String>.from(
-      _capturedImages,
-    ),
-  );
-
-  await prefs.setStringList(
-    'saved_images',
-    List<String>.from(
-      _savedImages,
-    ),
-  );
-
-  // ------------------------------------------------------------
-  // Live Photo Photo ↔ MOV 關聯
-  // ------------------------------------------------------------
-
-  await prefs.setString(
-    'live_photo_videos',
-    jsonEncode(
-      _livePhotoVideos,
-    ),
-  );
-
-
-  await prefs.setString(
-    'live_photo_original_photos',
-    jsonEncode(
-      _livePhotoOriginalPhotos,
-    ),
-  );
-
-  await prefs.setString(
-    'live_photo_asset_identifiers',
-    jsonEncode(
-      _livePhotoAssetIdentifiers,
-    ),
-  );
-
-  await prefs.setString(
-    'live_photo_original_photos',
-    jsonEncode(
-      _livePhotoOriginalPhotos,
-    ),
-  );
-
-}
-
-Future<void> _deleteLivePhotoResources(
-  String photoPath,
-) async {
-  final videoPath =
-      _livePhotoVideos.remove(
-    photoPath,
-  );
-
-  _livePhotoAssetIdentifiers.remove(
-    photoPath,
-  );
-  _livePhotoOriginalPhotos.remove(
-    photoPath,
-  );
-  if (videoPath == null) {
-    return;
-  }
-
-  try {
-    final videoFile =
-        File(videoPath);
-
-    if (await videoFile.exists()) {
-      await videoFile.delete();
-
-      debugPrint(
-        '🗑️ Deleted Live Photo MOV: '
-        '$videoPath',
-      );
-    }
-  } catch (error) {
-    debugPrint(
-      '⚠️ Live Photo MOV 刪除失敗：$error',
+    await prefs.setStringList(
+      'captured_images',
+      List<String>.from(_capturedImages),
     );
-  }
-}
 
-Future<bool> _saveImageToApplePhotos(String sourcePath) async {
-  final file = File(sourcePath);
-
-  try {
-    if (!await file.exists()) {
-      debugPrint(
-        'Image does not exist: $sourcePath',
-      );
-      return false;
-    }
+    await prefs.setStringList('saved_images', List<String>.from(_savedImages));
 
     // ------------------------------------------------------------
-    // Live Photo
+    // Live Photo Photo ↔ MOV 關聯
     // ------------------------------------------------------------
 
-    final livePhotoVideo =
-        _livePhotoVideos[sourcePath];
+    await prefs.setString('live_photo_videos', jsonEncode(_livePhotoVideos));
 
-    if (livePhotoVideo != null) {
-      final videoFile =
-          File(livePhotoVideo);
-
-      if (!await videoFile.exists()) {
-        debugPrint(
-          '❌ Live Photo video does not exist: '
-          '$livePhotoVideo',
-        );
-        return false;
-      }
-
-      final originalPhotoPath =
-          _livePhotoOriginalPhotos[sourcePath] ??
-          sourcePath;
-
-      final originalPhotoFile =
-          File(originalPhotoPath);
-
-      if (!await originalPhotoFile.exists()) {
-        debugPrint(
-          '❌ Live Photo 原始照片不存在：'
-          '$originalPhotoPath',
-        );
-
-        if (mounted) {
-          _showAiTip(
-            '⚠️ Live Photo 原始照片不存在',
-          );
-        }
-
-        return false;
-      }
-
-      final success =
-          await _cameraAdapter.saveLivePhoto(
-        photoPath: originalPhotoPath,
-        videoPath: livePhotoVideo,
-      );
-
-      if (!success) {
-        debugPrint(
-          '❌ Live Photo 保存失敗',
-        );
-
-        if (mounted) {
-          _showAiTip(
-            '⚠️ Live Photo 保存失敗',
-          );
-        }
-
-        return false;
-      }
-
-      debugPrint(
-        '✅ Live Photo saved to Apple Photos',
-      );
-
-      if (mounted) {
-        _showAiTip(
-          '✅ Live Photo 已保存到 Apple 照片',
-        );
-      }
-
-      return true;
-    }
-
-    // ------------------------------------------------------------
-    // 一般照片
-    // ------------------------------------------------------------
-
-    await Gal.putImage(sourcePath);
-
-    debugPrint(
-      '✅ Image saved to Apple Photos: $sourcePath',
+    await prefs.setString(
+      'live_photo_original_photos',
+      jsonEncode(_livePhotoOriginalPhotos),
     );
 
-    if (mounted) {
-      _showAiTip(
-        '✅ 已保存到 Apple 照片',
-      );
-    }
-
-    return true;
-  } catch (error, stackTrace) {
-    debugPrint(
-      '❌ Failed to save to Apple Photos: $error',
+    await prefs.setString(
+      'live_photo_asset_identifiers',
+      jsonEncode(_livePhotoAssetIdentifiers),
     );
-    debugPrint('$stackTrace');
 
-    if (mounted) {
-      _showAiTip(
-        '⚠️ 保存到 Apple 照片失敗',
-      );
-    }
-
-    return false;
-  }
-}
-
-
-Future<bool> _saveCandidateToGallery(String sourcePath) async {
-  final file = File(sourcePath);
-
-  if (!await file.exists()) {
-    debugPrint(
-      '❌ Candidate image does not exist: $sourcePath',
+    await prefs.setString(
+      'live_photo_original_photos',
+      jsonEncode(_livePhotoOriginalPhotos),
     );
-    return false;
   }
 
-  try {
-    // ============================================================
-    // 1. 先記錄 Live Photo 關聯檔案
-    // ============================================================
+  Future<void> _deleteLivePhotoResources(String photoPath) async {
+    final videoPath = _livePhotoVideos.remove(photoPath);
 
-    final livePhotoVideoPath =
-        _livePhotoVideos[sourcePath];
-
-    final livePhotoOriginalPath =
-        _livePhotoOriginalPhotos[sourcePath];
-
-    final isLivePhoto =
-        livePhotoVideoPath != null;
-
-    debugPrint(
-      isLivePhoto
-          ? '📸 正在保存 Live Photo'
-          : '📸 正在保存一般照片',
-    );
-
-    // ============================================================
-    // 2. 儲存到 iPhone 原生照片
-    //
-    // ⚠️ 一定要先成功，才能刪除 App 內檔案
-    // ============================================================
-
-    final saved =
-        await _saveImageToApplePhotos(sourcePath);
-
-    if (!saved) {
-      debugPrint(
-        '❌ 儲存到原生相簿失敗：$sourcePath',
-      );
-
-      return false;
-    }
-
-    debugPrint(
-      '✅ 已成功保存到 iPhone 原生照片',
-    );
-
-    // ============================================================
-    // 3. 刪除 App 內處理後照片
-    // ============================================================
-
-    try {
-      if (await file.exists()) {
-        await file.delete();
-
-        debugPrint(
-          '🗑️ 已刪除 App 內照片：$sourcePath',
-        );
-      }
-    } catch (error) {
-      debugPrint(
-        '⚠️ App 照片刪除失敗：$error',
-      );
-    }
-
-    // ============================================================
-    // 4. Live Photo 額外刪除 MOV
-    // ============================================================
-
-    if (livePhotoVideoPath != null) {
-      try {
-        final videoFile =
-            File(livePhotoVideoPath);
-
-        if (await videoFile.exists()) {
-          await videoFile.delete();
-
-          debugPrint(
-            '🗑️ 已刪除 Live Photo MOV：'
-            '$livePhotoVideoPath',
-          );
-        }
-      } catch (error) {
-        debugPrint(
-          '⚠️ Live Photo MOV 刪除失敗：$error',
-        );
-      }
-    }
-
-    // ============================================================
-    // 5. Live Photo 額外刪除原始 JPG
-    //
-    // _saveImageToApplePhotos() 使用的就是這個原始檔案，
-    // 所以一定要等 Apple Photos 保存成功後才能刪。
-    // ============================================================
-
-    if (livePhotoOriginalPath != null &&
-        livePhotoOriginalPath != sourcePath) {
-      try {
-        final originalFile =
-            File(livePhotoOriginalPath);
-
-        if (await originalFile.exists()) {
-          await originalFile.delete();
-
-          debugPrint(
-            '🗑️ 已刪除 Live Photo 原始 JPG：'
-            '$livePhotoOriginalPath',
-          );
-        }
-      } catch (error) {
-        debugPrint(
-          '⚠️ Live Photo 原始 JPG 刪除失敗：$error',
-        );
-      }
-    }
-
-    // ============================================================
-    // 6. 從 App 相簿清單移除
-    //
-    // 不加入 _savedImages，因為實體檔案已經刪除了。
-    // ============================================================
-
-    if (mounted) {
-      setState(() {
-        _capturedImages.remove(sourcePath);
-        _savedImages.remove(sourcePath);
-      });
-    }
-
-    // ============================================================
-    // 7. 清除 Live Photo 記憶體中的關聯資料
-    // ============================================================
-
-    _livePhotoVideos.remove(sourcePath);
-    _livePhotoOriginalPhotos.remove(sourcePath);
-    _livePhotoAssetIdentifiers.remove(sourcePath);
-
-    // ============================================================
-    // 8. 更新 SharedPreferences
-    // ============================================================
-
-    await _persistImageLists();
-
-    debugPrint(
-      isLivePhoto
-          ? '✅ Live Photo 已保存至原生相簿，'
-            '並清除 App 內 JPG + MOV'
-          : '✅ 照片已保存至原生相簿，'
-            '並刪除 App 內照片',
-    );
-
-    return true;
-  } catch (error, stackTrace) {
-    debugPrint(
-      '❌ 保存照片失敗：$error',
-    );
-
-    debugPrint(
-      '$stackTrace',
-    );
-
-    return false;
-  }
-}
-
-bool _isLivePhoto(String photoPath) {
-  final videoPath = _livePhotoVideos[photoPath];
-
-  if (videoPath == null || videoPath.isEmpty) {
-    return false;
-  }
-
-  return File(videoPath).existsSync();
-}
-
-  Future<void> _showLivePhotoPreview(
-  String photoPath, {
-  bool showSavedImages = false,
-}) async {
-  final videoPath =
-      _livePhotoVideos[photoPath];
-
-  // ------------------------------------------------------------
-  // 找不到 MOV
-  // → 回到一般照片檢視
-  // ------------------------------------------------------------
-
-  if (videoPath == null ||
-      !await File(videoPath).exists()) {
-    final galleryImages = showSavedImages
-        ? _savedImages
-        : _capturedImages;
-
-    final index =
-        galleryImages.indexOf(photoPath);
-
-    if (index >= 0) {
-      _showEnlargedGallery(
-        index,
-        showSavedImages:
-            showSavedImages,
-      );
-    }
-
-    return;
-  }
-
-  final controller =
-      vp.VideoPlayerController.file(
-    File(videoPath),
-  );
-
-  try {
-    await controller.initialize();
-    await controller.setLooping(true);
-    await controller.play();
-
-    if (!mounted) {
+    _livePhotoAssetIdentifiers.remove(photoPath);
+    _livePhotoOriginalPhotos.remove(photoPath);
+    if (videoPath == null) {
       return;
     }
 
-    await showDialog<void>(
-      context: context,
-      barrierColor: Colors.black87,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (
-            context,
-            setDialogState,
-          ) {
-            return Dialog(
-              backgroundColor: Colors.black,
-              insetPadding:
-                  const EdgeInsets.all(18),
-              child: Column(
-                mainAxisSize:
-                    MainAxisSize.min,
-                children: [
-                  // ------------------------------------------------
-                  // 原況影片
-                  // ------------------------------------------------
+    try {
+      final videoFile = File(videoPath);
 
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+      if (await videoFile.exists()) {
+        await videoFile.delete();
 
-                    onLongPressStart: (_) async {
-                      await controller.seekTo(Duration.zero);
-                      await controller.play();
-                    },
+        debugPrint(
+          '🗑️ Deleted Live Photo MOV: '
+          '$videoPath',
+        );
+      }
+    } catch (error) {
+      debugPrint('⚠️ Live Photo MOV 刪除失敗：$error');
+    }
+  }
 
-                    onLongPressEnd: (_) async {
-                      await controller.pause();
+  Future<bool> _saveImageToApplePhotos(String sourcePath) async {
+    final file = File(sourcePath);
 
-                      if (dialogContext.mounted) {
-                        Navigator.of(dialogContext).pop();
-                      }
-                    },
+    try {
+      if (!await file.exists()) {
+        debugPrint('Image does not exist: $sourcePath');
+        return false;
+      }
 
-                    child: AspectRatio(
-                      aspectRatio: controller.value.aspectRatio,
-                      child: vp.VideoPlayer(controller),
+      // ------------------------------------------------------------
+      // Live Photo
+      // ------------------------------------------------------------
+
+      final livePhotoVideo = _livePhotoVideos[sourcePath];
+
+      if (livePhotoVideo != null) {
+        final videoFile = File(livePhotoVideo);
+
+        if (!await videoFile.exists()) {
+          debugPrint(
+            '❌ Live Photo video does not exist: '
+            '$livePhotoVideo',
+          );
+          return false;
+        }
+
+        final originalPhotoPath =
+            _livePhotoOriginalPhotos[sourcePath] ?? sourcePath;
+
+        final originalPhotoFile = File(originalPhotoPath);
+
+        if (!await originalPhotoFile.exists()) {
+          debugPrint(
+            '❌ Live Photo 原始照片不存在：'
+            '$originalPhotoPath',
+          );
+
+          if (mounted) {
+            _showAiTip('⚠️ Live Photo 原始照片不存在');
+          }
+
+          return false;
+        }
+
+        final success = await _cameraAdapter.saveLivePhoto(
+          photoPath: originalPhotoPath,
+          videoPath: livePhotoVideo,
+        );
+
+        if (!success) {
+          debugPrint('❌ Live Photo 保存失敗');
+
+          if (mounted) {
+            _showAiTip('⚠️ Live Photo 保存失敗');
+          }
+
+          return false;
+        }
+
+        debugPrint('✅ Live Photo saved to Apple Photos');
+
+        if (mounted) {
+          _showAiTip('✅ Live Photo 已保存到 Apple 照片');
+        }
+
+        return true;
+      }
+
+      // ------------------------------------------------------------
+      // 一般照片
+      // ------------------------------------------------------------
+
+      await Gal.putImage(sourcePath);
+
+      debugPrint('✅ Image saved to Apple Photos: $sourcePath');
+
+      if (mounted) {
+        _showAiTip('✅ 已保存到 Apple 照片');
+      }
+
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('❌ Failed to save to Apple Photos: $error');
+      debugPrint('$stackTrace');
+
+      if (mounted) {
+        _showAiTip('⚠️ 保存到 Apple 照片失敗');
+      }
+
+      return false;
+    }
+  }
+
+  Future<bool> _saveCandidateToGallery(String sourcePath) async {
+    final file = File(sourcePath);
+
+    if (!await file.exists()) {
+      debugPrint('❌ Candidate image does not exist: $sourcePath');
+      return false;
+    }
+
+    try {
+      // ============================================================
+      // 1. 先記錄 Live Photo 關聯檔案
+      // ============================================================
+
+      final livePhotoVideoPath = _livePhotoVideos[sourcePath];
+
+      final livePhotoOriginalPath = _livePhotoOriginalPhotos[sourcePath];
+
+      final isLivePhoto = livePhotoVideoPath != null;
+
+      debugPrint(isLivePhoto ? '📸 正在保存 Live Photo' : '📸 正在保存一般照片');
+
+      // ============================================================
+      // 2. 儲存到 iPhone 原生照片
+      //
+      // ⚠️ 一定要先成功，才能刪除 App 內檔案
+      // ============================================================
+
+      final saved = await _saveImageToApplePhotos(sourcePath);
+
+      if (!saved) {
+        debugPrint('❌ 儲存到原生相簿失敗：$sourcePath');
+
+        return false;
+      }
+
+      debugPrint('✅ 已成功保存到 iPhone 原生照片');
+
+      // ============================================================
+      // 3. 刪除 App 內處理後照片
+      // ============================================================
+
+      try {
+        if (await file.exists()) {
+          await file.delete();
+
+          debugPrint('🗑️ 已刪除 App 內照片：$sourcePath');
+        }
+      } catch (error) {
+        debugPrint('⚠️ App 照片刪除失敗：$error');
+      }
+
+      // ============================================================
+      // 4. Live Photo 額外刪除 MOV
+      // ============================================================
+
+      if (livePhotoVideoPath != null) {
+        try {
+          final videoFile = File(livePhotoVideoPath);
+
+          if (await videoFile.exists()) {
+            await videoFile.delete();
+
+            debugPrint(
+              '🗑️ 已刪除 Live Photo MOV：'
+              '$livePhotoVideoPath',
+            );
+          }
+        } catch (error) {
+          debugPrint('⚠️ Live Photo MOV 刪除失敗：$error');
+        }
+      }
+
+      // ============================================================
+      // 5. Live Photo 額外刪除原始 JPG
+      //
+      // _saveImageToApplePhotos() 使用的就是這個原始檔案，
+      // 所以一定要等 Apple Photos 保存成功後才能刪。
+      // ============================================================
+
+      if (livePhotoOriginalPath != null &&
+          livePhotoOriginalPath != sourcePath) {
+        try {
+          final originalFile = File(livePhotoOriginalPath);
+
+          if (await originalFile.exists()) {
+            await originalFile.delete();
+
+            debugPrint(
+              '🗑️ 已刪除 Live Photo 原始 JPG：'
+              '$livePhotoOriginalPath',
+            );
+          }
+        } catch (error) {
+          debugPrint('⚠️ Live Photo 原始 JPG 刪除失敗：$error');
+        }
+      }
+
+      // ============================================================
+      // 6. 從 App 相簿清單移除
+      //
+      // 不加入 _savedImages，因為實體檔案已經刪除了。
+      // ============================================================
+
+      if (mounted) {
+        setState(() {
+          _capturedImages.remove(sourcePath);
+          _savedImages.remove(sourcePath);
+        });
+      }
+
+      // ============================================================
+      // 7. 清除 Live Photo 記憶體中的關聯資料
+      // ============================================================
+
+      _livePhotoVideos.remove(sourcePath);
+      _livePhotoOriginalPhotos.remove(sourcePath);
+      _livePhotoAssetIdentifiers.remove(sourcePath);
+
+      // ============================================================
+      // 8. 更新 SharedPreferences
+      // ============================================================
+
+      await _persistImageLists();
+
+      debugPrint(
+        isLivePhoto
+            ? '✅ Live Photo 已保存至原生相簿，'
+                  '並清除 App 內 JPG + MOV'
+            : '✅ 照片已保存至原生相簿，'
+                  '並刪除 App 內照片',
+      );
+
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('❌ 保存照片失敗：$error');
+
+      debugPrint('$stackTrace');
+
+      return false;
+    }
+  }
+
+  bool _isLivePhoto(String photoPath) {
+    final videoPath = _livePhotoVideos[photoPath];
+
+    if (videoPath == null || videoPath.isEmpty) {
+      return false;
+    }
+
+    return File(videoPath).existsSync();
+  }
+
+  Future<void> _showLivePhotoPreview(
+    String photoPath, {
+    bool showSavedImages = false,
+  }) async {
+    final videoPath = _livePhotoVideos[photoPath];
+
+    // ------------------------------------------------------------
+    // 找不到 MOV
+    // → 回到一般照片檢視
+    // ------------------------------------------------------------
+
+    if (videoPath == null || !await File(videoPath).exists()) {
+      final galleryImages = showSavedImages ? _savedImages : _capturedImages;
+
+      final index = galleryImages.indexOf(photoPath);
+
+      if (index >= 0) {
+        _showEnlargedGallery(index, showSavedImages: showSavedImages);
+      }
+
+      return;
+    }
+
+    final controller = vp.VideoPlayerController.file(File(videoPath));
+
+    try {
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.play();
+
+      if (!mounted) {
+        return;
+      }
+
+      await showDialog<void>(
+        context: context,
+        barrierColor: Colors.black87,
+        builder: (dialogContext) {
+          return StatefulBuilder(
+            builder: (context, setDialogState) {
+              return Dialog(
+                backgroundColor: Colors.black,
+                insetPadding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // ------------------------------------------------
+                    // 原況影片
+                    // ------------------------------------------------
+
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+
+                      onLongPressStart: (_) async {
+                        await controller.seekTo(Duration.zero);
+                        await controller.play();
+                      },
+
+                      onLongPressEnd: (_) async {
+                        await controller.pause();
+
+                        if (dialogContext.mounted) {
+                          Navigator.of(dialogContext).pop();
+                        }
+                      },
+
+                      child: AspectRatio(
+                        aspectRatio: controller.value.aspectRatio,
+                        child: vp.VideoPlayer(controller),
+                      ),
                     ),
-                  ),
 
-                  Padding(
-                    padding:
-                        const EdgeInsets.fromLTRB(
-                      14,
-                      10,
-                      14,
-                      14,
-                    ),
-                    child: Row(
-                      children: [
-                        const Expanded(
-                          child: Text(
-                            '原況照片',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight:
-                                  FontWeight.bold,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                      child: Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              '原況照片',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
-                        ),
 
-                        // ------------------------------------------------
-                        // 關閉
-                        // ------------------------------------------------
-
-                        IconButton(
-                          onPressed: () {
-                            Navigator.pop(
-                              dialogContext,
-                            );
-                          },
-                          icon: const Icon(
-                            Icons.close,
-                            color: Colors.white,
+                          // ------------------------------------------------
+                          // 關閉
+                          // ------------------------------------------------
+                          IconButton(
+                            onPressed: () {
+                              Navigator.pop(dialogContext);
+                            },
+                            icon: const Icon(Icons.close, color: Colors.white),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-
-                 
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  } finally {
-    await controller.dispose();
+                  ],
+                ),
+              );
+            },
+          );
+        },
+      );
+    } finally {
+      await controller.dispose();
+    }
   }
-}
 
   Future<void> _showImageEditor(String sourcePath) async {
     final sourceFile = File(sourcePath);
@@ -2192,7 +1948,7 @@ bool _isLivePhoto(String photoPath) {
                       _livePhotoVideos[editedPath] = liveVideo;
                     }
                     await _persistImageLists();
-                    
+
                     if (mounted) setState(() {});
                     if (dialogContext.mounted) Navigator.pop(dialogContext);
                     _showAiTip('✅ 照片調整已保存');
@@ -2508,8 +2264,7 @@ bool _isLivePhoto(String photoPath) {
         });
 
         try {
-          final videoPath =
-              await _cameraAdapter.stopVideoRecording();
+          final videoPath = await _cameraAdapter.stopVideoRecording();
 
           debugPrint('🎬 原生錄影完成');
           debugPrint('📁 recorded video: $videoPath');
@@ -2523,27 +2278,21 @@ bool _isLivePhoto(String photoPath) {
             throw StateError('錄影完成，但找不到影片檔案');
           }
 
-          debugPrint(
-            '📏 recorded file size: ${await file.length()} bytes',
-          );
+          debugPrint('📏 recorded file size: ${await file.length()} bytes');
 
           if (!mounted) return;
 
           if (!mounted) return;
 
-            setState(() {
-              _recordedVideos.insert(0, videoPath);
-            });
+          setState(() {
+            _recordedVideos.insert(0, videoPath);
+          });
 
-            _showAiTip(
-              '🎬 錄影完成 ${_formatDuration(recordedSeconds)}',
-            );
+          _showAiTip('🎬 錄影完成 ${_formatDuration(recordedSeconds)}');
 
           if (!mounted) return;
 
-          _showAiTip(
-            '🎬 錄影完成 ${_formatDuration(recordedSeconds)}',
-          );
+          _showAiTip('🎬 錄影完成 ${_formatDuration(recordedSeconds)}');
         } catch (e, stackTrace) {
           debugPrint('❌ 錄影停止/預覽失敗：$e');
           debugPrint('$stackTrace');
@@ -2567,8 +2316,7 @@ bool _isLivePhoto(String photoPath) {
       try {
         await _cameraAdapter.startVideoRecording();
 
-        _recordingTimer =
-            Timer.periodic(const Duration(seconds: 1), (_) {
+        _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
           if (!mounted || !_isRecording) {
             return;
           }
@@ -3596,53 +3344,47 @@ bool _isLivePhoto(String photoPath) {
   }
 
   Future<void> _clearAllImages() async {
-  final imagesToDelete =
-      List<String>.from(
-    _capturedImages,
-  );
+    final imagesToDelete = List<String>.from(_capturedImages);
 
-  for (final path in imagesToDelete) {
-    try {
-      // --------------------------------------------------------
-      // Live Photo → 先刪 MOV
-      // --------------------------------------------------------
+    for (final path in imagesToDelete) {
+      try {
+        // --------------------------------------------------------
+        // Live Photo → 先刪 MOV
+        // --------------------------------------------------------
 
-      await _deleteLivePhotoResources(
-        path,
-      );
+        await _deleteLivePhotoResources(path);
 
-      // --------------------------------------------------------
-      // 再刪 Photo
-      // --------------------------------------------------------
+        // --------------------------------------------------------
+        // 再刪 Photo
+        // --------------------------------------------------------
 
-      final file =
-          File(path);
+        final file = File(path);
 
-      if (await file.exists()) {
-        await file.delete();
+        if (await file.exists()) {
+          await file.delete();
 
+          debugPrint(
+            '🗑️ Deleted captured file: '
+            '$path',
+          );
+        }
+      } catch (e) {
         debugPrint(
-          '🗑️ Deleted captured file: '
+          '❌ Failed to delete file: '
           '$path',
         );
+        debugPrint('$e');
       }
-    } catch (e) {
-      debugPrint(
-        '❌ Failed to delete file: '
-        '$path',
-      );
-      debugPrint('$e');
     }
+
+    if (!mounted) return;
+
+    setState(() {
+      _capturedImages.clear();
+    });
+
+    await _persistImageLists();
   }
-
-  if (!mounted) return;
-
-  setState(() {
-    _capturedImages.clear();
-  });
-
-  await _persistImageLists();
-}
 
   void _showCircularOptionsDialog({
     required String title,
@@ -4148,21 +3890,18 @@ bool _isLivePhoto(String photoPath) {
                   // ② 刪除
                   // ------------------------------------------------
                   if (showSavedImages) {
-                  // ==============================================
-                  // 永久相簿
-                  // 刪除 JPG + Live Photo MOV
-                  // ==============================================
-                  try {
-                    await _deleteLivePhotoResources(
-                      itemPath,
-                    );
+                    // ==============================================
+                    // 永久相簿
+                    // 刪除 JPG + Live Photo MOV
+                    // ==============================================
+                    try {
+                      await _deleteLivePhotoResources(itemPath);
 
-                    final file =
-                        File(itemPath);
+                      final file = File(itemPath);
 
-                    if (await file.exists()) {
-                      await file.delete();
-                    }
+                      if (await file.exists()) {
+                        await file.delete();
+                      }
                     } catch (e) {
                       debugPrint('❌ 永久相簿照片刪除失敗: $e');
 
@@ -4189,9 +3928,7 @@ bool _isLivePhoto(String photoPath) {
                     // ==============================================
                     // AI 候選照片
                     // ==============================================
-                     await _deleteLivePhotoResources(
-                        itemPath,
-                      );
+                    await _deleteLivePhotoResources(itemPath);
                     setState(() {
                       if (deletedIndex >= 0 &&
                           deletedIndex < _capturedImages.length) {
@@ -4307,9 +4044,7 @@ bool _isLivePhoto(String photoPath) {
                     verticalAnimationOffset = 0.0;
                   });
 
-                  await Future.delayed(
-                    const Duration(milliseconds: 180),
-                  );
+                  await Future.delayed(const Duration(milliseconds: 180));
 
                   if (!mounted) {
                     isAnimating = false;
@@ -4343,14 +4078,11 @@ bool _isLivePhoto(String photoPath) {
                       return;
                     }
 
-                    debugPrint(
-                      '✅ RIGHT SWIPE → APP ALBUM: $itemPath',
-                    );
+                    debugPrint('✅ RIGHT SWIPE → APP ALBUM: $itemPath');
 
                     _showAiTip('📌 已加入 APP 相簿');
                   }
-
-                                    // ==================================================
+                  // ==================================================
                   // 第二階段
                   // APP 內相簿 → Apple 照片
                   // ==================================================
@@ -4367,8 +4099,9 @@ bool _isLivePhoto(String photoPath) {
                     // 6. 更新 SharedPreferences
                     // ------------------------------------------------
 
-                    final savedSuccessfully =
-                        await _saveCandidateToGallery(itemPath);
+                    final savedSuccessfully = await _saveCandidateToGallery(
+                      itemPath,
+                    );
 
                     if (!mounted) {
                       isAnimating = false;
@@ -4397,9 +4130,7 @@ bool _isLivePhoto(String photoPath) {
                       '$itemPath',
                     );
 
-                    _showAiTip(
-                      '✅ 已保存到 Apple 照片並移除 APP 相簿',
-                    );
+                    _showAiTip('✅ 已保存到 Apple 照片並移除 APP 相簿');
                   }
 
                   // ==================================================
@@ -4455,9 +4186,7 @@ bool _isLivePhoto(String photoPath) {
                   // ==================================================
                   // ⑦ 等待 PageView 更新
                   // ==================================================
-                  await Future.delayed(
-                    const Duration(milliseconds: 20),
-                  );
+                  await Future.delayed(const Duration(milliseconds: 20));
 
                   if (!mounted) {
                     isAnimating = false;
@@ -4474,9 +4203,7 @@ bool _isLivePhoto(String photoPath) {
                   // ==================================================
                   // ⑨ 等待進場動畫完成
                   // ==================================================
-                  await Future.delayed(
-                    const Duration(milliseconds: 220),
-                  );
+                  await Future.delayed(const Duration(milliseconds: 220));
 
                   if (!mounted) {
                     isAnimating = false;
@@ -4495,7 +4222,7 @@ bool _isLivePhoto(String photoPath) {
                   isAnimating = false;
 
                   return;
-                }             
+                }
               }
               // ======================================================
               // 垂直手勢
@@ -4601,228 +4328,233 @@ bool _isLivePhoto(String photoPath) {
                       ],
                     ),
 
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
 
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (isRealImage)
-                          Image.file(
-                            imageFile,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) {
-                              return const Center(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.broken_image,
-                                      color: Colors.redAccent,
-                                      size: 70,
-                                    ),
-                                    SizedBox(height: 12),
-                                    Text(
-                                      '照片載入失敗',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 18,
-                                        fontWeight: FontWeight.bold,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (isRealImage)
+                            Image.file(
+                              imageFile,
+                              fit: BoxFit.contain,
+                              errorBuilder: (context, error, stackTrace) {
+                                return const Center(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.broken_image,
+                                        color: Colors.redAccent,
+                                        size: 70,
                                       ),
+                                      SizedBox(height: 12),
+                                      Text(
+                                        '照片載入失敗',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            )
+                          else
+                            const Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.broken_image,
+                                    color: Colors.redAccent,
+                                    size: 70,
+                                  ),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    '照片檔案不存在',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.bold,
                                     ),
-                                  ],
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                          // =================================================
+                          // 張數
+                          // =================================================
+                          Positioned(
+                            bottom: 12,
+                            left: 0,
+                            right: 0,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 5,
                                 ),
-                              );
-                            },
-                          )
-                        else
-                          const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  Icons.broken_image,
-                                  color: Colors.redAccent,
-                                  size: 70,
+
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.7),
+
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
-                                SizedBox(height: 12),
-                                Text(
-                                  '照片檔案不存在',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 18,
+
+                                child: Text(
+                                  '${index + 1} / ${galleryImages.length}',
+                                  style: const TextStyle(
+                                    color: Colors.yellowAccent,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
-                              ],
-                            ),
-                          ),
-
-                        // =================================================
-                        // 張數
-                        // =================================================
-                        Positioned(
-                          bottom: 12,
-                          left: 0,
-                          right: 0,
-                          child: Center(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 5,
-                              ),
-
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.7),
-
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-
-                              child: Text(
-                                '${index + 1} / ${galleryImages.length}',
-                                style: const TextStyle(
-                                  color: Colors.yellowAccent,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
-                                ),
                               ),
                             ),
                           ),
-                        ),
 
-                        // =================================================
-                        // 左滑 → 刪除提示
-                        // =================================================
-                        if (horizontalDragOffset < 0 || horizontalAction == -1)
-                          Positioned(
-                            left: 18,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 80),
+                          // =================================================
+                          // 左滑 → 刪除提示
+                          // =================================================
+                          if (horizontalDragOffset < 0 ||
+                              horizontalAction == -1)
+                            Positioned(
+                              left: 18,
+                              top: 0,
+                              bottom: 0,
+                              child: Center(
+                                child: AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 80),
 
-                                opacity: horizontalDragOffset < 0
-                                    ? (horizontalDragOffset.abs() / 60).clamp(
-                                        0.0,
-                                        1.0,
-                                      )
-                                    : horizontalAction == -1
-                                    ? 1.0
-                                    : 0.0,
+                                  opacity: horizontalDragOffset < 0
+                                      ? (horizontalDragOffset.abs() / 60).clamp(
+                                          0.0,
+                                          1.0,
+                                        )
+                                      : horizontalAction == -1
+                                      ? 1.0
+                                      : 0.0,
 
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.75),
-
-                                    borderRadius: BorderRadius.circular(12),
-
-                                    border: Border.all(
-                                      color: Colors.redAccent,
-                                      width: 1.5,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
                                     ),
-                                  ),
 
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.delete_outline,
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.75,
+                                      ),
+
+                                      borderRadius: BorderRadius.circular(12),
+
+                                      border: Border.all(
                                         color: Colors.redAccent,
-                                        size: 20,
+                                        width: 1.5,
                                       ),
+                                    ),
 
-                                      SizedBox(width: 5),
-
-                                      Text(
-                                        '刪除',
-                                        style: TextStyle(
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.delete_outline,
                                           color: Colors.redAccent,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
+                                          size: 20,
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
 
-                        // =================================================
-                        // 右滑 → 保存提示
-                        // =================================================
-                        if (horizontalDragOffset > 0 || horizontalAction == 1)
-                          Positioned(
-                            right: 18,
-                            top: 0,
-                            bottom: 0,
-                            child: Center(
-                              child: AnimatedOpacity(
-                                duration: const Duration(milliseconds: 80),
+                                        SizedBox(width: 5),
 
-                                opacity: horizontalDragOffset > 0
-                                    ? (horizontalDragOffset / 60).clamp(
-                                        0.0,
-                                        1.0,
-                                      )
-                                    : horizontalAction == 1
-                                    ? 1.0
-                                    : 0.0,
-
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 8,
-                                  ),
-
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.75),
-
-                                    borderRadius: BorderRadius.circular(12),
-
-                                    border: Border.all(
-                                      color: Colors.greenAccent,
-                                      width: 1.5,
+                                        Text(
+                                          '刪除',
+                                          style: TextStyle(
+                                            color: Colors.redAccent,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
+                                ),
+                              ),
+                            ),
 
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(
-                                        Icons.check_circle_outline,
+                          // =================================================
+                          // 右滑 → 保存提示
+                          // =================================================
+                          if (horizontalDragOffset > 0 || horizontalAction == 1)
+                            Positioned(
+                              right: 18,
+                              top: 0,
+                              bottom: 0,
+                              child: Center(
+                                child: AnimatedOpacity(
+                                  duration: const Duration(milliseconds: 80),
+
+                                  opacity: horizontalDragOffset > 0
+                                      ? (horizontalDragOffset / 60).clamp(
+                                          0.0,
+                                          1.0,
+                                        )
+                                      : horizontalAction == 1
+                                      ? 1.0
+                                      : 0.0,
+
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.75,
+                                      ),
+
+                                      borderRadius: BorderRadius.circular(12),
+
+                                      border: Border.all(
                                         color: Colors.greenAccent,
-                                        size: 20,
+                                        width: 1.5,
                                       ),
+                                    ),
 
-                                      SizedBox(width: 5),
-
-                                      Text(
-                                        '保存',
-                                        style: TextStyle(
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.check_circle_outline,
                                           color: Colors.greenAccent,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.bold,
+                                          size: 20,
                                         ),
-                                      ),
-                                    ],
+
+                                        SizedBox(width: 5),
+
+                                        Text(
+                                          '保存',
+                                          style: TextStyle(
+                                            color: Colors.greenAccent,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                )
-              );           
+              );
             }
 
             // ============================================================
@@ -5109,17 +4841,14 @@ bool _isLivePhoto(String photoPath) {
                     final imagePath = _savedImages[index];
                     final imageFile = File(imagePath);
 
-                   return GestureDetector(
-                    behavior: HitTestBehavior.opaque,
+                    return GestureDetector(
+                      behavior: HitTestBehavior.opaque,
 
-                    onTap: () {
-                      Navigator.pop(sheetContext);
+                      onTap: () {
+                        Navigator.pop(sheetContext);
 
-                      _showEnlargedGallery(
-                        index,
-                        showSavedImages: true,
-                      );
-                    },                   
+                        _showEnlargedGallery(index, showSavedImages: true);
+                      },
 
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(4),
@@ -5519,21 +5248,25 @@ bool _isLivePhoto(String photoPath) {
                                               ),
                                             )
                                           : _videoPlayerController != null &&
-                                                _videoPlayerController!.value.isInitialized
-                                            ? Center(
-                                                child: AspectRatio(
-                                                  aspectRatio:
-                                                      _videoPlayerController!.value.aspectRatio,
-                                                  child: WinVideoPlayer(
-                                                    _videoPlayerController!,
-                                                  ),
-                                                ),
-                                              )
-                                            : const Center(
-                                                child: CircularProgressIndicator(
-                                                  color: Colors.yellowAccent,
+                                                _videoPlayerController!
+                                                    .value
+                                                    .isInitialized
+                                          ? Center(
+                                              child: AspectRatio(
+                                                aspectRatio:
+                                                    _videoPlayerController!
+                                                        .value
+                                                        .aspectRatio,
+                                                child: WinVideoPlayer(
+                                                  _videoPlayerController!,
                                                 ),
                                               ),
+                                            )
+                                          : const Center(
+                                              child: CircularProgressIndicator(
+                                                color: Colors.yellowAccent,
+                                              ),
+                                            ),
                                     ),
                                   ),
                                   Positioned(
@@ -5653,101 +5386,96 @@ bool _isLivePhoto(String photoPath) {
                                   ),
                                 ],
                               )
-                           : Center(
-                              child: AspectRatio(
-                                key: _previewKey,
-                                aspectRatio: switch (_aspectRatio) {
-                                  '16:9' => 9 / 16,
-                                  '1:1' => 1,
-                                  _ => 3 / 4,
-                                },
-                                child: ClipRect(
-                                  child: Stack(
-                                    fit: StackFit.expand,
-                                    children: [
-                                      // iOS 使用原生 AVFoundation 預覽
-                                      if (Platform.isIOS)
-                                        const UiKitView(
-                                          viewType: 'ai_camera/pro_preview',
-                                        )
-                                      else
-                                        _buildCameraPreview(),
+                            : Center(
+                                child: AspectRatio(
+                                  key: _previewKey,
+                                  aspectRatio: switch (_aspectRatio) {
+                                    '16:9' => 9 / 16,
+                                    '1:1' => 1,
+                                    _ => 3 / 4,
+                                  },
+                                  child: ClipRect(
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        // iOS 使用原生 AVFoundation 預覽
+                                        if (Platform.isIOS)
+                                          const UiKitView(
+                                            viewType: 'ai_camera/pro_preview',
+                                          )
+                                        else
+                                          _buildCameraPreview(),
 
-                                      _buildPreviewEffectOverlay(),
-                                      _buildFocusOverlay(),
-                                      _buildLevelOverlay(),
-                                      _buildProOverlay(),
-                                      CustomPaint(
-                                        painter: CompositionGridPainter(
-                                          _compositionGrid,
-                                        ),
-                                      ),
-
-                                      if (_timerCountdown > 0)
-                                        Center(
-                                          child: Text(
-                                            '$_timerCountdown',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 72,
-                                              fontWeight: FontWeight.w300,
-                                              shadows: [
-                                                Shadow(
-                                                  color: Colors.black,
-                                                  blurRadius: 8,
-                                                ),
-                                              ],
-                                            ),
+                                        _buildPreviewEffectOverlay(),
+                                        _buildFocusOverlay(),
+                                        _buildLevelOverlay(),
+                                        _buildProOverlay(),
+                                        CustomPaint(
+                                          painter: CompositionGridPainter(
+                                            _compositionGrid,
                                           ),
                                         ),
-                                    ],
+
+                                        if (_timerCountdown > 0)
+                                          Center(
+                                            child: Text(
+                                              '$_timerCountdown',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 72,
+                                                fontWeight: FontWeight.w300,
+                                                shadows: [
+                                                  Shadow(
+                                                    color: Colors.black,
+                                                    blurRadius: 8,
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
                       ),
                     ),
                   ],
                 ),
-              ),          
+              ),
             ),
             if (!_isRecording &&
                 _activeUploadedVideo == null &&
                 _currentMode != '影片')
-              Positioned(
-                left: 18,
-                bottom: 145,
-                child: _buildMacroControl(),
-              ),
+              Positioned(left: 18, bottom: 145, child: _buildMacroControl()),
 
-                if (_effectDebugMessage.isNotEmpty)
-                Positioned(
-                  top: 100,
-                  left: 20,
-                  right: 20,
-                  child: IgnorePointer(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
+            if (_effectDebugMessage.isNotEmpty)
+              Positioned(
+                top: 100,
+                left: 20,
+                right: 20,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.75),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _effectDebugMessage,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.75),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        _effectDebugMessage,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
+                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
-
+              ),
 
             // 2. iOS 風格頂部控制列與下拉控制面板
             Positioned(
@@ -5818,206 +5546,216 @@ bool _isLivePhoto(String photoPath) {
                               flex: 7,
                               child: Center(
                                 child: Padding(
-                                padding: const EdgeInsets.only(top: 4),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    // ─────────────────────────
-                                    // 黑框：濾鏡 + 調色盤
-                                    // ─────────────────────────
-                                    Container(
-                                      height: 42,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: Colors.black.withValues(
-                                          alpha: 0.45,
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // ─────────────────────────
+                                      // 黑框：濾鏡 + 調色盤
+                                      // ─────────────────────────
+                                      Container(
+                                        height: 42,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
                                         ),
-                                        borderRadius: BorderRadius.circular(16),
-                                        border: Border.all(
-                                          color: Colors.white.withValues(
-                                            alpha: 0.12,
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(
+                                            alpha: 0.45,
                                           ),
-                                          width: 0.7,
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                          border: Border.all(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.12,
+                                            ),
+                                            width: 0.7,
+                                          ),
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          // ─────────────────────
-                                          // 濾鏡
-                                          // ─────────────────────
-                                          GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap: () {
-                                              if (_activeBottomAdjustment ==
-                                                  'filter') {
-                                                _closeBottomAdjustment();
-                                              } else {
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            // ─────────────────────
+                                            // 濾鏡
+                                            // ─────────────────────
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () {
+                                                if (_activeBottomAdjustment ==
+                                                    'filter') {
+                                                  _closeBottomAdjustment();
+                                                } else {
+                                                  _openBottomAdjustment(
+                                                    'filter',
+                                                  );
+                                                  _showAiTip('🎨 請選擇濾鏡');
+                                                }
+                                              },
+                                              onLongPress: () {
                                                 _openBottomAdjustment('filter');
-                                                _showAiTip('🎨 請選擇濾鏡');
-                                              }
-                                            },
-                                            onLongPress: () {
-                                              _openBottomAdjustment('filter');
-                                            },
-                                            child: SizedBox(
-                                              width: 58,
-                                              height: 38,
-                                              child: Center(
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.filter_b_and_w,
-                                                      color: _filterMode != '原味'
-                                                          ? Colors.yellowAccent
-                                                          : Colors.white,
-                                                      size: 21,
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      '濾鏡',
-                                                      style: TextStyle(
+                                              },
+                                              child: SizedBox(
+                                                width: 58,
+                                                height: 38,
+                                                child: Center(
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.filter_b_and_w,
                                                         color:
                                                             _filterMode != '原味'
                                                             ? Colors
                                                                   .yellowAccent
                                                             : Colors.white,
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w600,
+                                                        size: 21,
                                                       ),
-                                                    ),
-                                                  ],
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        '濾鏡',
+                                                        style: TextStyle(
+                                                          color:
+                                                              _filterMode !=
+                                                                  '原味'
+                                                              ? Colors
+                                                                    .yellowAccent
+                                                              : Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
                                               ),
                                             ),
-                                          ),
 
-                                          // 間距
-                                          const SizedBox(width: 4),
+                                            // 間距
+                                            const SizedBox(width: 4),
 
-                                          // ─────────────────────
-                                          // 調色盤
-                                          // ─────────────────────
-                                          GestureDetector(
-                                            behavior: HitTestBehavior.opaque,
-                                            onTap: () {
-                                              if (_activeBottomAdjustment ==
-                                                  'palette') {
-                                                _closeBottomAdjustment();
-                                              } else {
+                                            // ─────────────────────
+                                            // 調色盤
+                                            // ─────────────────────
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap: () {
+                                                if (_activeBottomAdjustment ==
+                                                    'palette') {
+                                                  _closeBottomAdjustment();
+                                                } else {
+                                                  _openBottomAdjustment(
+                                                    'palette',
+                                                  );
+
+                                                  setState(() {
+                                                    _isPaletteEditing = true;
+                                                    _isPaletteOpen = true;
+                                                    _paletteX = 0.5;
+                                                    _paletteY = 0.5;
+                                                  });
+
+                                                  _showAiTip('🎨 可直接拖曳原點調整色彩');
+                                                }
+                                              },
+                                              onLongPress: () {
                                                 _openBottomAdjustment(
                                                   'palette',
                                                 );
-
-                                                setState(() {
-                                                  _isPaletteEditing = true;
-                                                  _isPaletteOpen = true;
-                                                  _paletteX = 0.5;
-                                                  _paletteY = 0.5;
-                                                });
-
-                                                _showAiTip('🎨 可直接拖曳原點調整色彩');
-                                              }
-                                            },
-                                            onLongPress: () {
-                                              _openBottomAdjustment('palette');
-                                            },
-                                            child: SizedBox(
-                                              width: 70,
-                                              height: 38,
-                                              child: Center(
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      Icons.palette,
-                                                      color:
-                                                          _selectedPalette !=
-                                                              '原味'
-                                                          ? Colors.yellowAccent
-                                                          : Colors.white,
-                                                      size: 21,
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      '調色盤',
-                                                      style: TextStyle(
+                                              },
+                                              child: SizedBox(
+                                                width: 70,
+                                                height: 38,
+                                                child: Center(
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        Icons.palette,
                                                         color:
                                                             _selectedPalette !=
                                                                 '原味'
                                                             ? Colors
                                                                   .yellowAccent
                                                             : Colors.white,
-                                                        fontSize: 11,
-                                                        fontWeight:
-                                                            FontWeight.w600,
+                                                        size: 21,
                                                       ),
-                                                    ),
-                                                  ],
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        '調色盤',
+                                                        style: TextStyle(
+                                                          color:
+                                                              _selectedPalette !=
+                                                                  '原味'
+                                                              ? Colors
+                                                                    .yellowAccent
+                                                              : Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
                                                 ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+
+                                      // ─────────────────────────
+                                      // 黑框外：目前選擇的值
+                                      // ─────────────────────────
+                                      const SizedBox(height: 2),
+
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          // 濾鏡目前選擇
+                                          SizedBox(
+                                            width: 58,
+                                            child: Text(
+                                              _filterMode,
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: _filterMode != '原味'
+                                                    ? Colors.yellowAccent
+                                                    : Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+
+                                          const SizedBox(width: 4),
+
+                                          // 調色盤目前選擇
+                                          SizedBox(
+                                            width: 70,
+                                            child: Text(
+                                              _selectedPalette,
+                                              textAlign: TextAlign.center,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: _selectedPalette != '原味'
+                                                    ? Colors.yellowAccent
+                                                    : Colors.white70,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w500,
                                               ),
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ),
-
-                                    // ─────────────────────────
-                                    // 黑框外：目前選擇的值
-                                    // ─────────────────────────
-                                    const SizedBox(height: 2),
-
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        // 濾鏡目前選擇
-                                        SizedBox(
-                                          width: 58,
-                                          child: Text(
-                                            _filterMode,
-                                            textAlign: TextAlign.center,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: _filterMode != '原味'
-                                                  ? Colors.yellowAccent
-                                                  : Colors.white70,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
-
-                                        const SizedBox(width: 4),
-
-                                        // 調色盤目前選擇
-                                        SizedBox(
-                                          width: 70,
-                                          child: Text(
-                                            _selectedPalette,
-                                            textAlign: TextAlign.center,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: _selectedPalette != '原味'
-                                                  ? Colors.yellowAccent
-                                                  : Colors.white70,
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
                               ),
                             ),
                           // ─────────────────────────
@@ -6391,420 +6129,399 @@ bool _isLivePhoto(String photoPath) {
 
             // 4. 右側直列式預覽清單
             Positioned(
-  right: 16,
-  top: 160,
-  bottom: 140,
-  width: 70,
-  child: _capturedImages.isEmpty && _recordedVideos.isEmpty
-      ? const SizedBox.shrink()
-      : Column(
-          children: [
-            IconButton(
-              onPressed: _clearAllImages,
-              icon: const Icon(
-                Icons.delete_sweep,
-                color: Colors.redAccent,
-                size: 28,
-              ),
-              tooltip: '全部清除',
-            ),
-            const SizedBox(height: 4),
-
-            Expanded(
-              child: ListView.builder(
-                itemCount:
-                    _capturedImages.length + _recordedVideos.length,
-
-                itemBuilder: (context, index) {
-                  // =========================================================
-                  // 照片
-                  // =========================================================
-                  if (index < _capturedImages.length) {
-                    final itemPath = _capturedImages[index];
-                    final imageFile = File(itemPath);
-                    final bool isRealImage =
-                        imageFile.existsSync();
-
-                    return Dismissible(
-                      key: Key(
-                        'photo-$itemPath-$index',
-                      ),
-                      direction:
-                          DismissDirection.horizontal,
-
-                      // -----------------------------------------------------
-                      // 右滑 → 保存
-                      // -----------------------------------------------------
-                      background: Container(
-                        alignment: Alignment.centerLeft,
-                        padding:
-                            const EdgeInsets.only(left: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          borderRadius:
-                              BorderRadius.circular(10),
+              right: 16,
+              top: 160,
+              bottom: 140,
+              width: 70,
+              child: _capturedImages.isEmpty && _recordedVideos.isEmpty
+                  ? const SizedBox.shrink()
+                  : Column(
+                      children: [
+                        IconButton(
+                          onPressed: _clearAllImages,
+                          icon: const Icon(
+                            Icons.delete_sweep,
+                            color: Colors.redAccent,
+                            size: 28,
+                          ),
+                          tooltip: '全部清除',
                         ),
-                        child: const Icon(
-                          Icons.save,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
+                        const SizedBox(height: 4),
 
-                      // -----------------------------------------------------
-                      // 左滑 → 刪除
-                      // -----------------------------------------------------
-                      secondaryBackground: Container(
-                        alignment: Alignment.centerRight,
-                        padding:
-                            const EdgeInsets.only(right: 12),
-                        decoration: BoxDecoration(
-                          color: Colors.red,
-                          borderRadius:
-                              BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.delete,
-                          color: Colors.white,
-                          size: 24,
-                        ),
-                      ),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount:
+                                _capturedImages.length + _recordedVideos.length,
 
-                      confirmDismiss:
-                          (direction) async {
-                        // =========================================
-                        // 左滑 → 刪除
-                        // =========================================
-                        if (direction ==
-                            DismissDirection.endToStart) {
-                          return true;
-                        }
+                            itemBuilder: (context, index) {
+                              // =========================================================
+                              // 照片
+                              // =========================================================
+                              if (index < _capturedImages.length) {
+                                final itemPath = _capturedImages[index];
+                                final imageFile = File(itemPath);
+                                final bool isRealImage = imageFile.existsSync();
 
-                        // =========================================
-                        // 右滑 → 保存
-                        // =========================================
-                        if (direction == DismissDirection.startToEnd) {
-                          if (!isRealImage) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('此項目不是可保存的圖片檔案'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
+                                return Dismissible(
+                                  key: Key('photo-$itemPath-$index'),
+                                  direction: DismissDirection.horizontal,
 
-                            return false;
-                          }
+                                  // -----------------------------------------------------
+                                  // 右滑 → 保存
+                                  // -----------------------------------------------------
+                                  background: Container(
+                                    alignment: Alignment.centerLeft,
+                                    padding: const EdgeInsets.only(left: 12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.green,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.save,
+                                      color: Colors.white,
+                                      size: 24,
+                                    ),
+                                  ),
 
-                          final savedSuccessfully =
-                              await _saveCandidateToGallery(itemPath);
+                                  // -----------------------------------------------------
+                                  // 左滑 → 刪除
+                                  // -----------------------------------------------------
+                                  secondaryBackground: Container(
+                                    alignment: Alignment.centerRight,
+                                    padding: const EdgeInsets.only(right: 12),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.delete,
+                                      color: Colors.white,
+                                      size: 24,
+                                    ),
+                                  ),
 
-                          if (!savedSuccessfully) {
-                            if (!context.mounted) return false;
+                                  confirmDismiss: (direction) async {
+                                    // =========================================
+                                    // 左滑 → 刪除
+                                    // =========================================
+                                    if (direction ==
+                                        DismissDirection.endToStart) {
+                                      return true;
+                                    }
 
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('照片保存失敗'),
-                                duration: Duration(seconds: 1),
-                              ),
-                            );
+                                    // =========================================
+                                    // 右滑 → 保存
+                                    // =========================================
+                                    if (direction ==
+                                        DismissDirection.startToEnd) {
+                                      if (!isRealImage) {
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text('此項目不是可保存的圖片檔案'),
+                                                duration: Duration(seconds: 1),
+                                              ),
+                                            );
 
-                            return false;
-                          }
+                                        return false;
+                                      }
 
-                          if (!context.mounted) return false;
-
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('已保存到裝置相簿'),
-                              duration: Duration(seconds: 1),
-                            ),
-                          );
-
-                          // 保存成功，允許照片向右滑出。
-                          return true;
-                        }
-
-                        return false;
-                      },
-
-                      onDismissed:
-                          (direction) async {
-                        if (direction !=
-                            DismissDirection.endToStart) {
-                          return;
-                        }
-
-                        if (!mounted) return;
-
-                        // ---------------------------------------------------------
-                        // 如果是 Live Photo
-                        // 先刪除對應 MOV + 關聯資料
-                        // ---------------------------------------------------------
-
-                        await _deleteLivePhotoResources(
-                          itemPath,
-                        );
-
-                        final file =
-                            File(itemPath);
-
-                        setState(() {
-                          if (index <
-                              _capturedImages.length) {
-                            _capturedImages.removeAt(
-                              index,
-                            );
-                          }
-                        });
-
-                        // ---------------------------------------------------------
-                        // 刪除 Photo 實體檔案
-                        // ---------------------------------------------------------
-
-                        try {
-                          if (await file.exists()) {
-                            await file.delete();
-
-                            debugPrint(
-                              '🗑️ Deleted captured file: '
-                              '${file.path}',
-                            );
-                          }
-                        } catch (e) {
-                          debugPrint(
-                            '❌ Failed to delete captured file: $e',
-                          );
-                        }
-
-                        // 更新 SharedPreferences
-                        await _persistImageLists();
-
-                        debugPrint(
-                          '🗑️ Deleted captured image: $itemPath',
-                        );
-                      },
-
-                      child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-
-                          onTap: () {
-                            _showEnlargedGallery(
-                              index,
-                            );
-                          },
-                     
-                        child: Stack(
-                          children: [
-                            Container(
-                              margin: const EdgeInsets.only(
-                                bottom: 10,
-                              ),
-                              height: 70,
-                              decoration: BoxDecoration(
-                                color: Colors.grey[800],
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: Colors.yellowAccent,
-                                  width: 2,
-                                ),
-                              ),
-                              child: isRealImage
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(8),
-                                      child: Image.file(
-                                        imageFile,
-                                        width: double.infinity,
-                                        height: double.infinity,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (
-                                          context,
-                                          error,
-                                          stackTrace,
-                                        ) {
-                                          return const Icon(
-                                            Icons.broken_image,
-                                            color: Colors.redAccent,
-                                            size: 26,
+                                      final savedSuccessfully =
+                                          await _saveCandidateToGallery(
+                                            itemPath,
                                           );
-                                        },
-                                      ),
-                                    )
-                                  : Center(
-                                      child: Column(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(
-                                            Icons.image,
-                                            size: 20,
-                                            color: Colors.yellowAccent,
+
+                                      if (!savedSuccessfully) {
+                                        if (!context.mounted) return false;
+
+                                        ScaffoldMessenger.of(context)
+                                            .showSnackBar(
+                                              const SnackBar(
+                                                content: Text('照片保存失敗'),
+                                                duration: Duration(seconds: 1),
+                                              ),
+                                            );
+
+                                        return false;
+                                      }
+
+                                      if (!context.mounted) return false;
+
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            const SnackBar(
+                                              content: Text('已保存到裝置相簿'),
+                                              duration: Duration(seconds: 1),
+                                            ),
+                                          );
+
+                                      // 保存成功，允許照片向右滑出。
+                                      return true;
+                                    }
+
+                                    return false;
+                                  },
+
+                                  onDismissed: (direction) async {
+                                    if (direction !=
+                                        DismissDirection.endToStart) {
+                                      return;
+                                    }
+
+                                    if (!mounted) return;
+
+                                    // ---------------------------------------------------------
+                                    // 如果是 Live Photo
+                                    // 先刪除對應 MOV + 關聯資料
+                                    // ---------------------------------------------------------
+
+                                    await _deleteLivePhotoResources(itemPath);
+
+                                    final file = File(itemPath);
+
+                                    setState(() {
+                                      if (index < _capturedImages.length) {
+                                        _capturedImages.removeAt(index);
+                                      }
+                                    });
+
+                                    // ---------------------------------------------------------
+                                    // 刪除 Photo 實體檔案
+                                    // ---------------------------------------------------------
+
+                                    try {
+                                      if (await file.exists()) {
+                                        await file.delete();
+
+                                        debugPrint(
+                                          '🗑️ Deleted captured file: '
+                                          '${file.path}',
+                                        );
+                                      }
+                                    } catch (e) {
+                                      debugPrint(
+                                        '❌ Failed to delete captured file: $e',
+                                      );
+                                    }
+
+                                    // 更新 SharedPreferences
+                                    await _persistImageLists();
+
+                                    debugPrint(
+                                      '🗑️ Deleted captured image: $itemPath',
+                                    );
+                                  },
+
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+
+                                    onTap: () {
+                                      _showEnlargedGallery(index);
+                                    },
+
+                                    child: Stack(
+                                      children: [
+                                        Container(
+                                          margin: const EdgeInsets.only(
+                                            bottom: 10,
                                           ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            '#${index + 1}',
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
+                                          height: 70,
+                                          decoration: BoxDecoration(
+                                            color: Colors.grey[800],
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            border: Border.all(
+                                              color: Colors.yellowAccent,
+                                              width: 2,
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                          child: isRealImage
+                                              ? ClipRRect(
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                  child: Image.file(
+                                                    imageFile,
+                                                    width: double.infinity,
+                                                    height: double.infinity,
+                                                    fit: BoxFit.cover,
+                                                    errorBuilder:
+                                                        (
+                                                          context,
+                                                          error,
+                                                          stackTrace,
+                                                        ) {
+                                                          return const Icon(
+                                                            Icons.broken_image,
+                                                            color: Colors
+                                                                .redAccent,
+                                                            size: 26,
+                                                          );
+                                                        },
+                                                  ),
+                                                )
+                                              : Center(
+                                                  child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment
+                                                            .center,
+                                                    children: [
+                                                      const Icon(
+                                                        Icons.image,
+                                                        size: 20,
+                                                        color:
+                                                            Colors.yellowAccent,
+                                                      ),
+                                                      const SizedBox(height: 2),
+                                                      Text(
+                                                        '#${index + 1}',
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                          fontSize: 12,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                        ),
+                                        if (_isLivePhoto(itemPath))
+                                          Positioned(
+                                            top: 4,
+                                            right: 4,
+                                            child: Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 3,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black87,
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                              child: const Text(
+                                                'LIVE',
+                                                style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                            ),
-                            if (_isLivePhoto(itemPath))
-                              Positioned(
-                                top: 4,
-                                right: 4,
+                                  ),
+                                );
+                              }
+
+                              // =========================================================
+                              // 影片
+                              // =========================================================
+
+                              final videoIndex = index - _capturedImages.length;
+
+                              final videoPath = _recordedVideos[videoIndex];
+
+                              final videoFile = File(videoPath);
+
+                              return GestureDetector(
+                                key: Key('video-$videoPath-$videoIndex'),
+
+                                // -------------------------------------------------------
+                                // 長按影片 → 放大預覽
+                                // -------------------------------------------------------
+                                onLongPress: () {
+                                  _showRecordedVideoPreview(videoPath);
+                                },
+
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 3,
-                                  ),
+                                  margin: const EdgeInsets.only(bottom: 10),
+                                  height: 70,
+
                                   decoration: BoxDecoration(
-                                    color: Colors.black87,
-                                    borderRadius: BorderRadius.circular(6),
+                                    color: Colors.grey[900],
+                                    borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: Colors.white,
+                                      color: Colors.redAccent,
+                                      width: 2,
                                     ),
                                   ),
-                                  child: const Text(
-                                    'LIVE',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
+
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8),
+
+                                    child: Stack(
+                                      fit: StackFit.expand,
+                                      children: [
+                                        // -------------------------------------------------
+                                        // 目前先使用黑底
+                                        // 下一步再換成影片第一幀縮圖
+                                        // -------------------------------------------------
+                                        Container(color: Colors.black87),
+
+                                        const Center(
+                                          child: Icon(
+                                            Icons.videocam,
+                                            color: Colors.white,
+                                            size: 28,
+                                          ),
+                                        ),
+
+                                        // -------------------------------------------------
+                                        // VIDEO 標籤
+                                        // -------------------------------------------------
+                                        Positioned(
+                                          left: 5,
+                                          bottom: 5,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 5,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: Colors.black87,
+                                              borderRadius:
+                                                  BorderRadius.circular(5),
+                                            ),
+                                            child: const Text(
+                                              'VIDEO',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 8,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+
+                                        // -------------------------------------------------
+                                        // 影片檔案不存在
+                                        // -------------------------------------------------
+                                        if (!videoFile.existsSync())
+                                          const Center(
+                                            child: Icon(
+                                              Icons.error_outline,
+                                              color: Colors.redAccent,
+                                              size: 24,
+                                            ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                              );
+                            },
+                          ),
                         ),
-                        )
-                    );
-                  }
-
-                  // =========================================================
-                  // 影片
-                  // =========================================================
-
-                  final videoIndex =
-                      index - _capturedImages.length;
-
-                  final videoPath =
-                      _recordedVideos[videoIndex];
-
-                  final videoFile =
-                      File(videoPath);
-
-                  return GestureDetector(
-                    key: Key(
-                      'video-$videoPath-$videoIndex',
+                      ],
                     ),
-
-                    // -------------------------------------------------------
-                    // 長按影片 → 放大預覽
-                    // -------------------------------------------------------
-                    onLongPress: () {
-                      _showRecordedVideoPreview(
-                        videoPath,
-                      );
-                    },
-
-                    child: Container(
-                      margin:
-                          const EdgeInsets.only(
-                        bottom: 10,
-                      ),
-                      height: 70,
-
-                      decoration: BoxDecoration(
-                        color: Colors.grey[900],
-                        borderRadius:
-                            BorderRadius.circular(10),
-                        border: Border.all(
-                          color: Colors.redAccent,
-                          width: 2,
-                        ),
-                      ),
-
-                      child: ClipRRect(
-                        borderRadius:
-                            BorderRadius.circular(8),
-
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            // -------------------------------------------------
-                            // 目前先使用黑底
-                            // 下一步再換成影片第一幀縮圖
-                            // -------------------------------------------------
-                            Container(
-                              color: Colors.black87,
-                            ),
-
-                            const Center(
-                              child: Icon(
-                                Icons.videocam,
-                                color: Colors.white,
-                                size: 28,
-                              ),
-                            ),
-
-                            // -------------------------------------------------
-                            // VIDEO 標籤
-                            // -------------------------------------------------
-                            Positioned(
-                              left: 5,
-                              bottom: 5,
-                              child: Container(
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                  horizontal: 5,
-                                  vertical: 2,
-                                ),
-                                decoration:
-                                    BoxDecoration(
-                                  color: Colors.black87,
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                    5,
-                                  ),
-                                ),
-                                child: const Text(
-                                  'VIDEO',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 8,
-                                    fontWeight:
-                                        FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-
-                            // -------------------------------------------------
-                            // 影片檔案不存在
-                            // -------------------------------------------------
-                            if (!videoFile.existsSync())
-                              const Center(
-                                child: Icon(
-                                  Icons.error_outline,
-                                  color:
-                                      Colors.redAccent,
-                                  size: 24,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
             ),
-          ],
-        ),
-),
 
             if (_captureAnimation)
               Positioned(
@@ -6964,116 +6681,98 @@ bool _isLivePhoto(String photoPath) {
                             });
                           },
                           onHorizontalDragUpdate: (details) async {
-                              if (_cameraSwitching ||
-                                  _cameraInitializing) {
-                                return;
-                              }
+                            if (_cameraSwitching || _cameraInitializing) {
+                              return;
+                            }
 
-                              final nextZoom =
-                                  (_zoomLevel -
-                                          details.primaryDelta! * 0.01)
-                                      .clamp(0.5, 5.0)
-                                      .toDouble();
+                            final nextZoom =
+                                (_zoomLevel - details.primaryDelta! * 0.01)
+                                    .clamp(0.5, 5.0)
+                                    .toDouble();
 
-                              final shouldUseUltraWide =
-                                  nextZoom < 1.0;
+                            final shouldUseUltraWide = nextZoom < 1.0;
 
-                              setState(() {
-                                _zoomLevel = nextZoom;
-                              });
+                            setState(() {
+                              _zoomLevel = nextZoom;
+                            });
 
-                              final usesNativeIOSCamera =
-                                  _cameraAdapter.usesNativeIOSCamera;
+                            final usesNativeIOSCamera =
+                                _cameraAdapter.usesNativeIOSCamera;
 
-                              // ----------------------------------------------------------
-                              // iOS 在同一個 Virtual Camera 上連續變焦；
-                              // 其他平台跨過 1x 時切換 Camera Input。
-                              //
-                              // 避免 iOS 拖動變焦時重建 Camera Input。
-                              // ----------------------------------------------------------
+                            // ----------------------------------------------------------
+                            // iOS 在同一個 Virtual Camera 上連續變焦；
+                            // 其他平台跨過 1x 時切換 Camera Input。
+                            //
+                            // 避免 iOS 拖動變焦時重建 Camera Input。
+                            // ----------------------------------------------------------
 
-                              if (shouldUseUltraWide !=
-                                  _isUltraWideActive) {
+                            if (shouldUseUltraWide != _isUltraWideActive) {
+                              if (usesNativeIOSCamera) {
+                                setState(() {
+                                  _isUltraWideActive = shouldUseUltraWide;
+                                  _focusPoint = null;
+                                  _isFocusVisible = false;
+                                  _isAeAfLocked = false;
+                                });
+                              } else {
+                                setState(() {
+                                  _cameraSwitching = true;
+                                });
 
-                                if (usesNativeIOSCamera) {
+                                try {
+                                  if (shouldUseUltraWide) {
+                                    await _cameraAdapter.switchToUltraWide();
+                                  } else {
+                                    await _cameraAdapter.switchToStandardWide();
+                                  }
+
+                                  if (!mounted) return;
+
                                   setState(() {
-                                    _isUltraWideActive =
-                                        shouldUseUltraWide;
+                                    _isUltraWideActive = shouldUseUltraWide;
                                     _focusPoint = null;
                                     _isFocusVisible = false;
                                     _isAeAfLocked = false;
                                   });
-                                } else {
-                                  setState(() {
-                                    _cameraSwitching = true;
-                                  });
-
-                                  try {
-                                    if (shouldUseUltraWide) {
-                                      await _cameraAdapter
-                                          .switchToUltraWide();
-                                    } else {
-                                      await _cameraAdapter
-                                          .switchToStandardWide();
-                                    }
-
-                                    if (!mounted) return;
-
+                                } catch (error) {
+                                  if (mounted) {
                                     setState(() {
-                                      _isUltraWideActive =
-                                          shouldUseUltraWide;
-                                      _focusPoint = null;
-                                      _isFocusVisible = false;
-                                      _isAeAfLocked = false;
+                                      _zoomLevel = _isUltraWideActive
+                                          ? 0.5
+                                          : 1.0;
                                     });
-                                  } catch (error) {
-                                    if (mounted) {
-                                      setState(() {
-                                        _zoomLevel =
-                                            _isUltraWideActive
-                                                ? 0.5
-                                                : 1.0;
-                                      });
-                                      _showAiTip(
-                                        '⚠️ 鏡頭切換失敗：$error',
-                                      );
-                                    }
-                                    return;
-                                  } finally {
-                                    if (mounted) {
-                                      setState(() {
-                                        _cameraSwitching = false;
-                                      });
-                                    }
+                                    _showAiTip('⚠️ 鏡頭切換失敗：$error');
+                                  }
+                                  return;
+                                } finally {
+                                  if (mounted) {
+                                    setState(() {
+                                      _cameraSwitching = false;
+                                    });
                                   }
                                 }
                               }
+                            }
 
-                              // ----------------------------------------------------------
-                              // 同一顆鏡頭內連續 Zoom
-                              // ----------------------------------------------------------
+                            // ----------------------------------------------------------
+                            // 同一顆鏡頭內連續 Zoom
+                            // ----------------------------------------------------------
 
-                              final nativeZoom =
-                                  !usesNativeIOSCamera &&
-                                          _isUltraWideActive
-                                      ? (nextZoom / 0.5)
-                                          .clamp(1.0, 2.0)
-                                          .toDouble()
-                                      : nextZoom;
+                            final nativeZoom =
+                                !usesNativeIOSCamera && _isUltraWideActive
+                                ? (nextZoom / 0.5).clamp(1.0, 2.0).toDouble()
+                                : nextZoom;
 
-                              unawaited(
-                                _cameraAdapter.setZoom(
-                                  nativeZoom,
-                                  smoothly: false,
-                                ).catchError((Object error) {
-                                  if (mounted) {
-                                    _showAiTip(
-                                      '⚠️ 鏡頭切換失敗：$error',
-                                    );
-                                  }
-                                }),
-                              );
-                            },
+                            unawaited(
+                              _cameraAdapter
+                                  .setZoom(nativeZoom, smoothly: false)
+                                  .catchError((Object error) {
+                                    if (mounted) {
+                                      _showAiTip('⚠️ 鏡頭切換失敗：$error');
+                                    }
+                                  }),
+                            );
+                          },
                           onHorizontalDragEnd: (details) {
                             setState(() {
                               _isZoomDragging = false;
@@ -7113,7 +6812,7 @@ bool _isLivePhoto(String photoPath) {
                               ],
                             ),
                           ),
-                        )
+                        ),
                       ],
                     ),
                   if (!_isRecording &&
@@ -7327,12 +7026,7 @@ bool _isLivePhoto(String photoPath) {
             _macroAvailable = false;
           }
         });
-        unawaited(
-          _cameraAdapter.setZoom(
-            targetZoom,
-            smoothly: true,
-          ),
-        );
+        unawaited(_cameraAdapter.setZoom(targetZoom, smoothly: true));
         _showAiTip('🔍 變焦倍數調整至：$label');
       },
       child: Text(
@@ -7347,32 +7041,28 @@ bool _isLivePhoto(String photoPath) {
   }
 
   Widget _buildMacroControl() {
-  if (!_macroAvailable ||
-      (!_macroEnabled && !_macroUserDisabled)) {
-    return const SizedBox.shrink();
-  }
+    if (!_macroAvailable) {
+      return const SizedBox.shrink();
+    }
 
-  return GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: _toggleMacroControl,
-    child: SizedBox(
-      width: 56,
-      height: 56,
-      child: Center(
-        child: CustomPaint(
-          size: const Size(40, 40),
-          painter: MacroFlowerPainter(
-            color: _macroEnabled
-                ? Colors.yellowAccent
-                : Colors.white70,
-            disabled: !_macroEnabled,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _toggleMacroControl,
+      child: SizedBox(
+        width: 56,
+        height: 56,
+        child: Center(
+          child: CustomPaint(
+            size: const Size(40, 40),
+            painter: MacroFlowerPainter(
+              color: _macroEnabled ? Colors.yellowAccent : Colors.white70,
+              disabled: !_macroEnabled,
+            ),
           ),
         ),
       ),
-    ),
-  );
-}
-
+    );
+  }
 
   Widget _buildLensLabelButton(String label, VoidCallback onTap) {
     return GestureDetector(
@@ -7381,8 +7071,8 @@ bool _isLivePhoto(String photoPath) {
         label,
         style: TextStyle(
           color: _isUltraWideActive && !_macroEnabled
-            ? Colors.yellowAccent
-            : Colors.white60,
+              ? Colors.yellowAccent
+              : Colors.white60,
           fontSize: 17,
           fontWeight: FontWeight.w600,
         ),
@@ -7945,26 +7635,17 @@ class _HistogramPainter extends CustomPainter {
   bool shouldRepaint(covariant _HistogramPainter oldDelegate) {
     return oldDelegate.bins != bins;
   }
-
 }
-
-
 
 class MacroFlowerPainter extends CustomPainter {
   final Color color;
   final bool disabled;
 
-  MacroFlowerPainter({
-    required this.color,
-    required this.disabled,
-  });
+  MacroFlowerPainter({required this.color, required this.disabled});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = Offset(
-      size.width / 2,
-      size.height / 2,
-    );
+    final center = Offset(size.width / 2, size.height / 2);
 
     final paint = Paint()
       ..color = color
@@ -7986,11 +7667,7 @@ class MacroFlowerPainter extends CustomPainter {
         center.dy + math.sin(angle) * petalDistance,
       );
 
-      canvas.drawCircle(
-        petalCenter,
-        petalRadius,
-        paint,
-      );
+      canvas.drawCircle(petalCenter, petalRadius, paint);
     }
 
     // 中心圓
@@ -7999,11 +7676,7 @@ class MacroFlowerPainter extends CustomPainter {
       ..style = PaintingStyle.fill
       ..isAntiAlias = true;
 
-    canvas.drawCircle(
-      center,
-      3.5,
-      centerPaint,
-    );
+    canvas.drawCircle(center, 3.5, centerPaint);
 
     // 關閉狀態
     if (disabled) {
@@ -8014,19 +7687,12 @@ class MacroFlowerPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..isAntiAlias = true;
 
-      canvas.drawLine(
-        const Offset(4, 28),
-        const Offset(28, 4),
-        slashPaint,
-      );
+      canvas.drawLine(const Offset(4, 28), const Offset(28, 4), slashPaint);
     }
   }
 
   @override
-  bool shouldRepaint(
-    covariant MacroFlowerPainter oldDelegate,
-  ) {
-    return oldDelegate.color != color ||
-        oldDelegate.disabled != disabled;
+  bool shouldRepaint(covariant MacroFlowerPainter oldDelegate) {
+    return oldDelegate.color != color || oldDelegate.disabled != disabled;
   }
 }
