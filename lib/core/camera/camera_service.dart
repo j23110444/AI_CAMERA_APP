@@ -25,6 +25,8 @@ class CameraService {
   Future<void> setFocusPoint(double x, double y) => port.setFocusPoint(x, y);
   Future<void> setFocusLocked(bool locked) => port.setFocusLocked(locked);
   Future<void> setFlashMode(String mode) => port.setFlashMode(mode);
+  Future<void> setMacroMode(bool enabled) => port.setMacroMode(enabled);
+  Future<CameraMacroState> getMacroState() => port.getMacroState();
   Stream<CameraMetrics> get metrics => port.metrics;
   Future<String> capturePhoto() => port.capturePhoto();
   Future<LivePhotoCapture> captureLivePhoto() => port.captureLivePhoto();
@@ -36,3 +38,4 @@ class CameraService {
     return port.captureBurst(count: count, interval: interval);
   }
 }
+
